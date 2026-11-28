@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-11-28T15:13:47.863300+00:00",
+  "updated_at": "2026-11-28T15:14:01.362454+00:00",
   "tasks": [
     {
       "ref": "TPR-1",
@@ -119,6 +119,12 @@
       "status": "closed",
       "project_id": "d942e263-efbc-4d96-bc9a-ea33654c3cb4",
       "description": "User opened a new ticket, and pasted an image.\nWhen opening the ticket all the user sees is a reference to the image:\n![image.png](/api/attachments/53ce4b0f-21bc-40b9-8bcb-c9db5d6cb387)\n\nthe user should see the image, and also be able to click on it (probably a thumbnail) to display the whole image at full size."
+    },
+    {
+      "ref": "TPR-T-15",
+      "title": "UIX improvments",
+      "status": "open",
+      "project_id": "d942e263-efbc-4d96-bc9a-ea33654c3cb4"
     }
   ]
 }
