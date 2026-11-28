@@ -4,12 +4,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.deps import get_current_tenant, get_current_user
+from app.deps import get_current_user
 from app.models.activity import Activity
 from app.models.client import Client
 from app.models.mention import Mention
@@ -305,31 +305,50 @@ async def search_refs(
     return results
 
 
+def _interleave(buckets: list[list[UnifiedSearchHit]], limit: int) -> list[UnifiedSearchHit]:
+    """Take turns across result types so one type cannot use the whole limit."""
+    merged: list[UnifiedSearchHit] = []
+    cursors = [0] * len(buckets)
+    while len(merged) < limit:
+        added = False
+        for index, bucket in enumerate(buckets):
+            if cursors[index] >= len(bucket):
+                continue
+            merged.append(bucket[cursors[index]])
+            cursors[index] += 1
+            added = True
+            if len(merged) >= limit:
+                break
+        if not added:
+            break
+    return merged
+
+
 @router.get("/search")
 async def unified_search(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    request: Request,
     q: str = Query(default="", min_length=1),
     limit: int = Query(default=15, ge=1, le=50),
 ):
-    """Unified search across projects, tasks, tickets, clients, and prospects."""
+    """Unified search across projects, tasks, tickets, clients, and prospects.
+
+    Visibility matches the directories: a bound user stays in their organization,
+    and a cross-tenant admin sees every organization they can already open.
+    """
     term = q.strip()
-    results: list[UnifiedSearchHit] = []
     if not term:
-        return results
-    tenant = await get_current_tenant(request, db)
-    if tenant is None:
-        return results
+        return []
 
-    # Get projects the user can access
     member_subq = select(ProjectMember.project_id).where(ProjectMember.user_id == user.id)
+    project_scope = [Project.id.in_(member_subq)]
+    if user.tenant_id is not None:
+        project_scope.append(Project.tenant_id == user.tenant_id)
 
-    # Projects
-    if len(results) < limit:
-        stmt = (
+    project_rows = (
+        await db.execute(
             select(Project.id, Project.name, Project.slug)
-            .where(Project.id.in_(member_subq), Project.tenant_id == tenant.id)
+            .where(*project_scope)
             .where(
                 or_(
                     Project.name.ilike(f"%{term}%"),
@@ -337,99 +356,110 @@ async def unified_search(
                 )
             )
             .order_by(Project.updated_at.desc())
-            .limit(limit - len(results))
+            .limit(limit)
         )
-        rows = (await db.execute(stmt)).all()
-        for pid, name, slug in rows:
-            results.append(UnifiedSearchHit(
-                id=str(pid), label=name,
-                subtitle=f"Project — {slug}",
-                href=f"/projects/{pid}", kind="project",
-            ))
+    ).all()
+    projects = [
+        UnifiedSearchHit(
+            id=str(pid), label=name, subtitle=f"Project — {slug}",
+            href=f"/projects/{pid}", kind="project",
+        )
+        for pid, name, slug in project_rows
+    ]
 
-    # Tasks (only in accessible projects)
-    if len(results) < limit:
-        stmt = (
+    task_rows = (
+        await db.execute(
             select(Task.id, Task.title, Task.ref, Task.project_id, Project.name)
             .join(Project, Task.project_id == Project.id)
-            .where(Task.project_id.in_(member_subq), Project.tenant_id == tenant.id)
+            .where(*project_scope)
             .where(
                 (Task.title.ilike(f"%{term}%"))
                 | (Task.ref.ilike(f"{term}%"))
                 | func.to_tsvector("simple", Task.title).op("@@")(func.plainto_tsquery("simple", term))
             )
             .order_by(Task.updated_at.desc())
-            .limit(limit - len(results))
+            .limit(limit)
         )
-        rows = (await db.execute(stmt)).all()
-        for tid, title, ref, pid, pname in rows:
-            results.append(UnifiedSearchHit(
-                id=str(tid), label=title,
-                subtitle=f"[{ref or '—'}] {pname}",
-                href=f"/projects/{pid}/tasks/{tid}",
-                kind="task",
-            ))
+    ).all()
+    tasks = [
+        UnifiedSearchHit(
+            id=str(tid), label=title, subtitle=f"[{ref or '—'}] {pname}",
+            href=f"/projects/{pid}/tasks/{tid}", kind="task",
+        )
+        for tid, title, ref, pid, pname in task_rows
+    ]
 
-    # Tickets (only in accessible projects)
-    if len(results) < limit:
-        stmt = (
+    ticket_rows = (
+        await db.execute(
             select(Ticket.id, Ticket.title, Ticket.ref, Ticket.project_id, Project.name)
             .join(Project, Ticket.project_id == Project.id)
-            .where(Ticket.project_id.in_(member_subq), Project.tenant_id == tenant.id)
+            .where(*project_scope)
             .where((Ticket.title.ilike(f"%{term}%")) | (Ticket.ref.ilike(f"{term}%")))
             .order_by(Ticket.updated_at.desc())
-            .limit(limit - len(results))
+            .limit(limit)
         )
-        rows = (await db.execute(stmt)).all()
-        for tid, title, ref, pid, pname in rows:
-            results.append(UnifiedSearchHit(
-                id=str(tid), label=title,
-                subtitle=f"[{ref or '—'}] {pname}",
-                href=f"/projects/{pid}/tickets/{tid}",
-                kind="ticket",
-            ))
+    ).all()
+    tickets = [
+        UnifiedSearchHit(
+            id=str(tid), label=title, subtitle=f"[{ref or '—'}] {pname}",
+            href=f"/projects/{pid}/tickets/{tid}", kind="ticket",
+        )
+        for tid, title, ref, pid, pname in ticket_rows
+    ]
 
-    # CRM search follows the same admin requirement as the CRM directories.
-    if user.is_superuser and len(results) < limit:
-        stmt = (
-            select(Client.id, Client.name, Client.slug)
-            .where(Client.tenant_id == tenant.id)
-            .where(
-                or_(
-                    Client.name.ilike(f"%{term}%"),
-                    func.to_tsvector("simple", Client.name).op("@@")(func.plainto_tsquery("simple", term)),
+    clients: list[UnifiedSearchHit] = []
+    prospects: list[UnifiedSearchHit] = []
+    if user.is_superuser:
+        client_scope = []
+        prospect_scope = []
+        if user.tenant_id is not None:
+            client_scope.append(Client.tenant_id == user.tenant_id)
+            prospect_scope.append(Prospect.tenant_id == user.tenant_id)
+        client_stmt = select(Client.id, Client.name, Client.slug)
+        if client_scope:
+            client_stmt = client_stmt.where(*client_scope)
+        client_rows = (
+            await db.execute(
+                client_stmt.where(
+                    or_(
+                        Client.name.ilike(f"%{term}%"),
+                        func.to_tsvector("simple", Client.name).op("@@")(func.plainto_tsquery("simple", term)),
+                    )
                 )
+                .order_by(Client.name.asc())
+                .limit(limit)
             )
-            .order_by(Client.name.asc())
-            .limit(limit - len(results))
-        )
-        rows = (await db.execute(stmt)).all()
-        for cid, name, slug in rows:
-            results.append(UnifiedSearchHit(
+        ).all()
+        clients = [
+            UnifiedSearchHit(
                 id=str(cid), label=name, subtitle=f"Client — {slug}",
                 href=f"/clients/{cid}", kind="client",
-            ))
-
-    if user.is_superuser and len(results) < limit:
-        stmt = (
-            select(Prospect.id, Prospect.company_name, Prospect.pipeline_stage)
-            .where(Prospect.tenant_id == tenant.id)
-            .where(
-                or_(
-                    Prospect.company_name.ilike(f"%{term}%"),
-                    func.to_tsvector("simple", Prospect.company_name).op("@@")(
-                        func.plainto_tsquery("simple", term)
-                    ),
-                )
             )
-            .order_by(Prospect.updated_at.desc())
-            .limit(limit - len(results))
-        )
-        rows = (await db.execute(stmt)).all()
-        for pid, company, stage in rows:
-            results.append(UnifiedSearchHit(
+            for cid, name, slug in client_rows
+        ]
+        prospect_stmt = select(Prospect.id, Prospect.company_name, Prospect.pipeline_stage)
+        if prospect_scope:
+            prospect_stmt = prospect_stmt.where(*prospect_scope)
+        prospect_rows = (
+            await db.execute(
+                prospect_stmt.where(
+                    or_(
+                        Prospect.company_name.ilike(f"%{term}%"),
+                        func.to_tsvector("simple", Prospect.company_name).op("@@")(
+                            func.plainto_tsquery("simple", term)
+                        ),
+                    )
+                )
+                .order_by(Prospect.updated_at.desc())
+                .limit(limit)
+            )
+        ).all()
+        prospects = [
+            UnifiedSearchHit(
                 id=str(pid), label=company, subtitle=f"Prospect — {stage}",
                 href=f"/prospects/{pid}", kind="prospect",
-            ))
+            )
+            for pid, company, stage in prospect_rows
+        ]
 
-    return results
+    return _interleave([projects, tasks, tickets, clients, prospects], limit)

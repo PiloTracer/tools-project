@@ -446,6 +446,20 @@
 }
 .workbench-view:hover { background: var(--surface-overlay); }
 .workbench-view[aria-pressed="true"] { background: var(--accent-surface); border-color: var(--accent); color: var(--accent); }
+.workbench-view-group { display: inline-flex; align-items: stretch; }
+.workbench-view-group .workbench-view { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.workbench-view-remove {
+  border: 1px solid var(--control-border);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--surface-inset);
+  color: var(--muted);
+  font: inherit;
+  font-size: .78rem;
+  padding: 0 .55rem;
+  cursor: pointer;
+}
+.workbench-view-remove:hover { color: var(--danger); background: var(--surface-overlay); }
 .workbench-calendar-agenda { display: grid; gap: .8rem; margin-top: 1.6rem; }
 .workbench-calendar-agenda-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; flex-wrap: wrap; }
 .workbench-calendar-agenda-heading h2, .workbench-calendar-agenda-heading p { margin: 0; overflow-wrap: anywhere; }

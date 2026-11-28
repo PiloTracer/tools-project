@@ -28,7 +28,7 @@
 **Updated:** 2026-11-28
 **Repository state:** this close commit on `main`. Production still runs the previous build until deploy.
 **Recommended pick-up:** `.work/plans/NEXT.md` — deploy, then the search and calendar follow-ups.
-**Open owner actions:** production deploy (`git pull` + `./bin/start.sh prd start`); align search with the project directory for a cross-tenant admin; let people remove a saved calendar view; template creator stays proposed until requested; optional `MULTI_TENANCY_ENABLED=true` for subdomain UX only.
+**Open owner actions:** production deploy (`git pull` + `./bin/start.sh prd start`); template creator stays proposed until requested; optional `MULTI_TENANCY_ENABLED=true` for subdomain UX only.
 **Explicit unknowns:** UNKNOWNS #8 (webhook tenant filter) remains open.
 
 ### What this cycle produced (2026-11-28)

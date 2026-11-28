@@ -30,7 +30,7 @@ Open: **production deploy pending** for the Activity repair (committed this sess
 Active: **Activity tab repair complete** (kind validation, attachments, internal replies, pagination, live SSE, client visibility; 80 tests) — **awaiting production deploy** · **TNT iteration complete** (tenant context: single-tenant writes + multi-tenant selection; stack control plane + env-file contract) — **committed 2026-09-30** · **agent-query-api P0–P2 complete (2026-10-30)** — 154 tests green; version **0.1.4**; hosted 0.1.4 deploy pending (owner)
 
 ### Recommended next
-**Recommended next (one):** deploy this commit (`git pull` + `./bin/start.sh prd start`), then open the workspace home, search, Calendar, and a client project. After that, align search with the project directory for a cross-tenant admin and let people remove a saved calendar view. The visual template builder in `.work/plans/20261128-template-creator.md` stays proposed until requested.
+**Recommended next (one):** deploy this commit (`git pull` + `./bin/start.sh prd start`), then open the workspace home, search, Calendar, and a client project. The visual template builder in `.work/plans/20261128-template-creator.md` stays proposed until requested.
 
 ### Done this iteration (2026-11-28 workspace layout)
 - Grouped navigation, dashboard, and project directory for desktop and phone

@@ -28,6 +28,28 @@ async def test_saved_project_views_keep_distinct_keys_and_existing_calendar_view
     assert response.json()["ui_preferences"]["saved_views"] == {**previous, **new_views}
 
 
+async def test_saved_calendar_view_can_be_updated_and_removed(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    user = await create_user(db, email=f"calendar-views-{uuid.uuid4().hex[:8]}@example.com")
+    user.ui_preferences = {"saved_views": {"calendar-morning": {"label": "Morning", "query": "stand"}}}
+    await db.flush()
+    replaced = await client.patch(
+        "/v1/auth/me/preferences",
+        headers=auth_header(user),
+        json={"saved_views": {"calendar-morning": {"label": "Morning", "query": "review"}}},
+    )
+    assert replaced.status_code == 200, replaced.text
+    assert replaced.json()["ui_preferences"]["saved_views"]["calendar-morning"]["query"] == "review"
+    removed = await client.patch(
+        "/v1/auth/me/preferences",
+        headers=auth_header(user),
+        json={"saved_views": {"calendar-morning": {"remove": True}}},
+    )
+    assert removed.status_code == 200, removed.text
+    assert "calendar-morning" not in removed.json()["ui_preferences"]["saved_views"]
+
+
 async def test_plain_task_create_still_has_no_recurrence(client: AsyncClient, db: AsyncSession) -> None:
     user = await create_user(db, email=f"plan-{uuid.uuid4().hex[:8]}@example.com", is_superuser=True)
     project = await create_project(db, name="Plain board", slug=f"plain-{uuid.uuid4().hex[:6]}", owner_id=user.id)

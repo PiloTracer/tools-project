@@ -19,6 +19,7 @@ from app.models.prospect import Prospect
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.auth_local import create_local_access_token, hash_password
+from app.services.project_access import MemberRole
 from tests.factories import add_member, create_client, create_project
 
 
@@ -79,19 +80,60 @@ async def test_workspace_search_scopes_projects_and_crm_to_selected_tenant(
     await add_member(db, second_project.id, admin.id)
     await add_member(db, first_project.id, member.id)
     first_client = await create_client(db, name="Scout Client One", slug="scout-client-one", created_by=admin.id, tenant_id=first.id)
-    await create_client(db, name="Scout Client Two", slug="scout-client-two", created_by=admin.id, tenant_id=second.id)
+    second_client = await create_client(db, name="Scout Client Two", slug="scout-client-two", created_by=admin.id, tenant_id=second.id)
 
     path = "/v1/me/search?q=Scout"
+    visible = {str(first_project.id), str(second_project.id), str(first_client.id), str(second_client.id)}
+    # A cross-tenant admin sees every organization in the project and client
+    # directories, including when a tenant header is present.
     no_tenant = await client.get(path, headers=auth_header(admin))
-    assert no_tenant.status_code == 401
+    assert no_tenant.status_code == 200, no_tenant.text
+    assert {row["id"] for row in no_tenant.json()} == visible
 
     scoped = await client.get(path, headers={**auth_header(admin), "X-Tenant-Slug": first.slug})
-    assert scoped.status_code == 200
-    assert {row["id"] for row in scoped.json()} == {str(first_project.id), str(first_client.id)}
+    assert scoped.status_code == 200, scoped.text
+    assert {row["id"] for row in scoped.json()} == visible
 
     limited = await client.get(path, headers=auth_header(member))
-    assert limited.status_code == 200
+    assert limited.status_code == 200, limited.text
     assert {row["id"] for row in limited.json()} == {str(first_project.id)}
+
+
+@pytest.mark.usefixtures("multi_tenant_on")
+async def test_workspace_search_keeps_a_task_when_projects_also_match(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = await _create_tenant(db, "search-mix", "Search Mix")
+    admin = await _create_user_in_tenant(db, tenant, "search-mix@example.com", is_superuser=True)
+    projects = []
+    for index in range(3):
+        project = await create_project(
+            db,
+            name=f"Needle Project {index}",
+            slug=f"needle-{index}-{uuid.uuid4().hex[:6]}",
+            owner_id=admin.id,
+            tenant_id=tenant.id,
+        )
+        await add_member(
+            db,
+            project.id,
+            admin.id,
+            role=MemberRole.owner if index == 0 else MemberRole.contributor,
+        )
+        projects.append(project)
+    created = await client.post(
+        f"/v1/projects/{projects[0].id}/tasks",
+        headers=auth_header(admin),
+        json={"title": "Needle Task"},
+    )
+    assert created.status_code == 201, created.text
+
+    found = await client.get("/v1/me/search?q=Needle&limit=2", headers=auth_header(admin))
+    assert found.status_code == 200, found.text
+    rows = found.json()
+    assert len(rows) == 2
+    assert "task" in {row["kind"] for row in rows}
+    assert created.json()["id"] in {row["id"] for row in rows}
 
 
 @pytest.mark.asyncio

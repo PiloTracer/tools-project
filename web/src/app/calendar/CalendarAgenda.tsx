@@ -53,6 +53,17 @@ export function CalendarAgenda({
     setNotice({ text: key ? `Applied “${views[key].label}”.` : "Showing all dated tasks." });
   }
 
+  async function savePreferences(patch: Record<string, { label?: string; query?: string; remove?: boolean }>) {
+    const response = await fetch("/api/auth/me/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ saved_views: patch }),
+    });
+    if (!response.ok) throw new Error("Save failed");
+    const body = await response.json() as { ui_preferences?: { saved_views?: Record<string, SavedView> } };
+    return calendarViews(body.ui_preferences?.saved_views ?? {});
+  }
+
   async function saveView(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -61,31 +72,41 @@ export function CalendarAgenda({
       setNotice({ text: "Enter a name for this view.", error: true });
       return;
     }
-    if (Object.values(views).some(({ label }) => label.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-      setNotice({ text: "That name is already in use. Choose another view name.", error: true });
-      return;
-    }
-
-    const key = `calendar-${crypto.randomUUID().replace(/-/g, "").slice(0, 31)}`;
+    const existing = Object.entries(views).find(([, view]) => view.label.toLocaleLowerCase() === name.toLocaleLowerCase());
+    const key = existing?.[0] ?? `calendar-${crypto.randomUUID().replace(/-/g, "").slice(0, 31)}`;
     setSaving(true);
     setNotice(null);
     try {
-      const response = await fetch("/api/auth/me/preferences", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ saved_views: { [key]: { label: name, query: term } } }),
-      });
-      if (!response.ok) throw new Error("Save failed");
-      const body = await response.json() as { ui_preferences?: { saved_views?: Record<string, SavedView> } };
-      const savedViews = body.ui_preferences?.saved_views;
-      if (!savedViews?.[key]) throw new Error("Saved view missing");
-      setViews(calendarViews(savedViews));
+      const savedViews = await savePreferences({ [key]: { label: name, query: term } });
+      if (!savedViews[key]) throw new Error("Saved view missing");
+      setViews(savedViews);
       setActive(key);
       setQuery(savedViews[key].query);
       setViewName("");
-      setNotice({ text: `Saved “${name}”.` });
+      setNotice({ text: existing ? `Updated “${name}”.` : `Saved “${name}”.` });
     } catch {
       setNotice({ text: "Could not save this view. Try again.", error: true });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeView(key: string) {
+    if (saving) return;
+    const view = views[key];
+    if (!view) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const savedViews = await savePreferences({ [key]: { remove: true } });
+      setViews(savedViews);
+      if (active === key) {
+        setActive(null);
+        setQuery("");
+      }
+      setNotice({ text: `Removed “${view.label}”.` });
+    } catch {
+      setNotice({ text: "Could not remove this view. Try again.", error: true });
     } finally {
       setSaving(false);
     }
@@ -129,9 +150,14 @@ export function CalendarAgenda({
           <div className="workbench-actions" aria-label="Saved views">
             <button type="button" className="workbench-view" aria-pressed={!active && !term} onClick={() => applyView(null)} disabled={saving}>All dated tasks</button>
             {Object.entries(views).map(([key, view]) => (
-              <button key={key} type="button" className="workbench-view" aria-pressed={active === key} onClick={() => applyView(key)} disabled={saving}>
-                {view.label}
-              </button>
+              <span key={key} className="workbench-view-group">
+                <button type="button" className="workbench-view" aria-pressed={active === key} onClick={() => applyView(key)} disabled={saving}>
+                  {view.label}
+                </button>
+                <button type="button" className="workbench-view-remove" aria-label={`Remove ${view.label}`} onClick={() => removeView(key)} disabled={saving}>
+                  Remove
+                </button>
+              </span>
             ))}
           </div>
         </div>
