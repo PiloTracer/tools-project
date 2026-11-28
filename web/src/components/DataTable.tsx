@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useState } from "react";
 
 export type Column<T> = {
   key: string;
   label: string;
   sortable?: boolean;
   render: (row: T) => ReactNode;
-  /** Explicit sort value. Falls back to row[key] then render(row) if omitted. */
   sortValue?: (row: T) => string | number | null;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
 };
 
 export function DataTable<T extends { id: string }>({
@@ -30,159 +30,77 @@ export function DataTable<T extends { id: string }>({
   loading?: boolean;
 }) {
   const [internalSort, setInternalSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
-  const sortKey = externalSortKey ?? internalSort?.key ?? "";
-  const sortDir = internalSort?.dir ?? "asc";
+  const sortKey = externalSortKey ?? internalSort?.key;
+  const direction = internalSort?.dir ?? "asc";
+  const sortColumn = columns.find((column) => column.key === sortKey);
 
-  const handleSort = (key: string) => {
+  function handleSort(key: string) {
     if (onSortChange) {
       onSortChange(key);
       return;
     }
-    setInternalSort((prev) => {
-      if (prev?.key === key) {
-        return { key, dir: prev.dir === "asc" ? "desc" : "asc" };
-      }
-      return { key, dir: "asc" };
-    });
-  };
-
-  const sorted = [...rows].sort((a, b) => {
-    if (!sortKey) return 0;
-    const col = columns.find((c) => c.key === sortKey);
-    if (!col) return 0;
-    const rawA = col.sortValue
-      ? col.sortValue(a)
-      : (a as Record<string, unknown>)[col.key];
-    const rawB = col.sortValue
-      ? col.sortValue(b)
-      : (b as Record<string, unknown>)[col.key];
-    if (typeof rawA === "number" && typeof rawB === "number") {
-      return sortDir === "asc" ? rawA - rawB : rawB - rawA;
-    }
-    const va = String(rawA ?? "");
-    const vb = String(rawB ?? "");
-    const cmp = va.localeCompare(vb);
-    return sortDir === "asc" ? cmp : -cmp;
-  });
+    setInternalSort((previous) => ({
+      key,
+      dir: previous?.key === key && previous.dir === "asc" ? "desc" : "asc",
+    }));
+  }
 
   if (loading) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div
-            key={i}
-            aria-hidden
-            style={{
-              height: "2.5rem",
-              borderRadius: "var(--radius-sm)",
-              background: "linear-gradient(90deg, var(--surface) 25%, var(--surface-elevated) 50%, var(--surface) 75%)",
-              backgroundSize: "200% 100%",
-              animation: "skeleton-pulse 1.4s ease infinite",
-            }}
-          />
-        ))}
+      <div className="workbench-table-loading" role="status" aria-label="Loading records">
+        {Array.from({ length: 5 }, (_, index) => <span key={index} aria-hidden />)}
       </div>
     );
   }
 
-  if (sorted.length === 0) {
-    return (
-      <div
-        style={{
-          padding: "2rem",
-          textAlign: "center",
-          color: "var(--muted)",
-          border: "1px dashed var(--border)",
-          borderRadius: "var(--radius)",
-        }}
-      >
-        {emptyMessage}
-      </div>
-    );
+  if (rows.length === 0) {
+    return <div className="workbench-table-empty">{emptyMessage}</div>;
+  }
+
+  let visible = rows;
+  if (sortColumn) {
+    const value = sortColumn.sortValue ?? ((row: T) => (row as Record<string, unknown>)[sortColumn.key]);
+    visible = rows.map((row) => ({ row, value: value(row) })).sort((left, right) => {
+      const a = left.value;
+      const b = right.value;
+      const order = typeof a === "number" && typeof b === "number"
+        ? a - b
+        : String(a ?? "").localeCompare(String(b ?? ""));
+      return direction === "asc" ? order : -order;
+    }).map(({ row }) => row);
   }
 
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table
-        style={{
-          width: "100%",
-          borderCollapse: "collapse",
-          fontSize: "0.9rem",
-        }}
-      >
+    <div className="workbench-table-scroll" role="region" aria-label="Records" tabIndex={0}>
+      <table className="workbench-table">
         <thead>
-          <tr style={{ borderBottom: "1px solid var(--border)" }}>
-            {columns.map((col) => (
+          <tr>
+            {columns.map((column) => (
               <th
-                key={col.key}
+                key={column.key}
                 scope="col"
-                style={{
-                  textAlign: "left",
-                  padding: "0.65rem 0.5rem",
-                  fontWeight: 600,
-                  fontSize: "0.82rem",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  color: "var(--muted)",
-                  cursor: col.sortable ? "pointer" : "default",
-                  userSelect: "none",
-                  whiteSpace: "nowrap",
-                  ...col.style,
-                }}
-                onClick={() => {
-                  if (col.sortable) handleSort(col.key);
-                }}
-                onKeyDown={col.sortable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSort(col.key); } } : undefined}
-                tabIndex={col.sortable ? 0 : undefined}
-                aria-sort={
-                  sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined
-                }
+                style={column.style}
+                aria-label={column.label || "Actions"}
+                aria-sort={sortKey === column.key ? direction === "asc" ? "ascending" : "descending" : undefined}
               >
-                {col.sortable ? (
-                  <span>
-                    {col.label}{" "}
-                    <span style={{ opacity: sortKey === col.key ? 1 : 0.3 }}>
-                      {sortKey === col.key ? (sortDir === "asc" ? "▲" : "▼") : "▲"}
-                    </span>
-                  </span>
-                ) : (
-                  col.label
-                )}
+                {column.sortable ? (
+                  <button type="button" onClick={() => handleSort(column.key)}>
+                    {column.label}
+                    <span aria-hidden>{sortKey === column.key ? direction === "asc" ? "↑" : "↓" : "↕"}</span>
+                  </button>
+                ) : column.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row) => (
-            <tr
-              key={row.id}
-              onClick={() => onRowClick?.(row)}
-              onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRowClick(row); } } : undefined}
-              tabIndex={onRowClick ? 0 : undefined}
-              role={onRowClick ? "button" : undefined}
-              style={{
-                borderBottom: "1px solid var(--border)",
-                cursor: onRowClick ? "pointer" : "default",
-                transition: "background 0.1s",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "var(--surface)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "none";
-              }}
-            >
-              {columns.map((col) => (
-                <td
-                  key={col.key}
-                  style={{
-                    padding: "0.65rem 0.5rem",
-                    verticalAlign: "middle",
-                    ...col.style,
-                  }}
-                >
-                  {col.render(row)}
-                </td>
+          {visible.map((row) => (
+            <tr key={row.id} data-clickable={Boolean(onRowClick)} onClick={onRowClick ? (event) => {
+              if (event.target instanceof Element && event.target.closest("a, button, input, select, textarea, [role='menu']")) return;
+              onRowClick(row);
+            } : undefined}>
+              {columns.map((column) => (
+                <td key={column.key} style={column.style}>{column.render(row)}</td>
               ))}
             </tr>
           ))}

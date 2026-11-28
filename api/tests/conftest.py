@@ -89,31 +89,32 @@ async def _test_database() -> None:
 @pytest_asyncio.fixture
 async def db() -> AsyncGenerator[AsyncSession, None]:
     """Provide a fresh async session for the test and override app dependencies."""
-    engine = create_async_engine(TEST_DATABASE_URL)
-    factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
-
-    # Point app globals at this test's engine so factories and app lifespan share it.
     import app.db as db_module
 
+    engine = create_async_engine(TEST_DATABASE_URL)
+    factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
     db_module._engine = engine
     db_module._session_factory = factory
 
-    session = factory()
-
-    async def _override_get_db() -> AsyncGenerator[AsyncSession, None]:
-        yield session
-
-    app.dependency_overrides[get_db] = _override_get_db
-
     try:
-        yield session
+        async with engine.connect() as connection:
+            transaction = await connection.begin()
+            try:
+                # Route handlers can commit within a test. Roll back their changes
+                # with the outer transaction so subsequent tests start clean.
+                async with factory(bind=connection, join_transaction_mode="create_savepoint") as session:
+                    async def _override_get_db() -> AsyncGenerator[AsyncSession, None]:
+                        yield session
+
+                    app.dependency_overrides[get_db] = _override_get_db
+                    yield session
+            finally:
+                await transaction.rollback()
     finally:
-        await session.rollback()
-        await session.close()
-        await engine.dispose()
         app.dependency_overrides.clear()
         db_module._engine = None
         db_module._session_factory = None
+        await engine.dispose()
 
 
 @pytest_asyncio.fixture

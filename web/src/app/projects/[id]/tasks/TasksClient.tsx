@@ -779,7 +779,8 @@ export function TasksView({
       const body = (await r.json()) as { ui_preferences?: { saved_views?: Record<string, { label: string; query: string }> } };
       const all = body.ui_preferences?.saved_views ?? {};
       const prefix = `tasks-${projectId}-`;
-      setSavedViews(Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith(prefix))));
+      const legacyKey = prefix.slice(0, 40);
+      setSavedViews(Object.fromEntries(Object.entries(all).filter(([key]) => key === legacyKey || key.startsWith(prefix))));
     })();
   }, [projectId]);
 
@@ -810,7 +811,13 @@ export function TasksView({
       toast("Could not save the view", "error");
       return;
     }
-    setSavedViews((prev) => ({ ...prev, [key]: { label: viewName.trim(), query: queryFor() } }));
+    const saved = await r.json() as { ui_preferences?: { saved_views?: Record<string, { label: string; query: string }> } };
+    const view = saved.ui_preferences?.saved_views?.[key];
+    if (!view) {
+      toast("Could not save the view", "error");
+      return;
+    }
+    setSavedViews((prev) => ({ ...prev, [key]: view }));
     setViewName("");
     toast("View saved");
   }

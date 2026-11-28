@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { PipelineFunnel } from "@/components/PipelineFunnel";
 import type { PipelineStageRow } from "@/components/PipelineFunnel";
 import { apiServerFetch } from "@/shared/server/session";
 
@@ -8,115 +7,55 @@ type PipelineData = {
   by_stage: PipelineStageRow[];
   total_value: number;
   won_value: number;
-  lost_value: number;
   conversion_rate: number | null;
   needs_attention_count: number;
 };
+
+const currency = new Intl.NumberFormat("en", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 
 export async function DashboardCrm() {
   let pipeline: PipelineData | null = null;
 
   try {
-    const r = await apiServerFetch("/v1/stats/pipeline");
-    if (r.ok) {
-      const json = (await r.json()) as PipelineData;
-      pipeline = json;
-    }
+    const response = await apiServerFetch("/v1/stats/pipeline");
+    if (response.ok) pipeline = await response.json() as PipelineData;
   } catch {
-    /* API unreachable */
+    // The rest of the workspace remains available during a pipeline outage.
   }
 
-  if (!pipeline) {
-    return (
-      <div className="dashboard-tile" style={{ gridColumn: "1 / -1" }}>
-        <h2>CRM Pipeline</h2>
-        <p className="muted text-sm">Pipeline data unavailable.</p>
-      </div>
-    );
-  }
-
-  const nonTerminal = pipeline.by_stage.filter((s) => s.stage !== "won" && s.stage !== "lost");
-  const hasData = nonTerminal.some((s) => s.count > 0);
-  if (!hasData) {
-    return (
-      <div className="dashboard-tile" style={{ gridColumn: "1 / -1" }}>
-        <div className="dashboard-tile-head">
-          <div>
-            <h2>CRM Pipeline</h2>
-            <p className="muted text-sm dashboard-tile-tagline">No prospects yet — start building your pipeline.</p>
-          </div>
-        </div>
-        <div className="dashboard-actions">
-          <Link className="btn btn-primary" href="/prospects/new">
-            New prospect
-          </Link>
-          <Link className="btn btn-secondary" href="/prospects">
-            View pipeline
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const totalProspects = pipeline.by_stage.reduce((s, r) => s + r.count, 0);
+  const total = pipeline?.by_stage.reduce((sum, stage) => sum + stage.count, 0) ?? 0;
+  const peak = Math.max(1, ...(pipeline?.by_stage.map(({ count }) => count) ?? []));
 
   return (
-    <div className="dashboard-tile" style={{ gridColumn: "1 / -1" }}>
-      <div className="dashboard-tile-head">
-        <div>
-          <h2>CRM Pipeline</h2>
-          <p className="muted text-sm dashboard-tile-tagline">Sales pipeline at a glance.</p>
-        </div>
-        <Link href="/prospects" className="pill pill-ok" style={{ flexShrink: 0 }}>
-          {totalProspects} prospect{totalProspects === 1 ? "" : "s"}
-        </Link>
+    <section className="workbench-panel" aria-labelledby="workbench-pipeline">
+      <div className="workbench-panel-heading">
+        <h2 id="workbench-pipeline">Sales pipeline</h2>
+        <Link href="/prospects" className="workbench-text-link">Open prospects <span aria-hidden>→</span></Link>
       </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-          gap: "0.6rem",
-          marginBottom: "1rem",
-        }}
-      >
-        <div className="stat-card">
-          <span className="text-sm muted">Pipeline value</span>
-          <span className="stat-value">${pipeline.total_value.toLocaleString()}</span>
-        </div>
-        <div className="stat-card">
-          <span className="text-sm muted">Won</span>
-          <span className="stat-value" style={{ color: "var(--accent-ok, #22c55e)" }}>
-            ${pipeline.won_value.toLocaleString()}
-          </span>
-        </div>
-        {pipeline.conversion_rate !== null ? (
-          <div className="stat-card">
-            <span className="text-sm muted">Conversion</span>
-            <span className="stat-value">{(pipeline.conversion_rate * 100).toFixed(1)}%</span>
+      {pipeline && total > 0 ? (
+        <div className="workbench-pipeline">
+          <dl className="workbench-pipeline-totals">
+            <div><dt>Pipeline value</dt><dd>{currency.format(pipeline.total_value)}</dd></div>
+            <div><dt>Won value</dt><dd>{currency.format(pipeline.won_value)}</dd></div>
+            {pipeline.conversion_rate !== null ? (
+              <div><dt>Conversion</dt><dd>{(pipeline.conversion_rate * 100).toFixed(1)}%</dd></div>
+            ) : null}
+            <div><dt>Needs attention</dt><dd>{pipeline.needs_attention_count}</dd></div>
+          </dl>
+          <div className="workbench-pipeline-stages">
+            <h3>Prospects by stage</h3>
+            <ul>
+              {pipeline.by_stage.map(({ stage, label, count }) => (
+                <li key={stage}>
+                  <span>{label}</span>
+                  <span className="workbench-stage-track" aria-hidden><span style={{ width: `${count / peak * 100}%` }} /></span>
+                  <strong>{count}</strong>
+                </li>
+              ))}
+            </ul>
           </div>
-        ) : null}
-        <div className="stat-card">
-          <span className="text-sm muted">Needs attention</span>
-          <span className="stat-value" style={{ color: pipeline.needs_attention_count > 0 ? "var(--accent-warn, #eab308)" : undefined }}>
-            {pipeline.needs_attention_count}
-          </span>
         </div>
-      </div>
-
-      <div style={{ marginBottom: "0.75rem" }}>
-        <p className="dashboard-section-label">Pipeline by stage</p>
-        <PipelineFunnel data={pipeline.by_stage} metric="count" />
-      </div>
-
-      <div className="dashboard-actions" style={{ marginBottom: 0 }}>
-        <Link className="btn btn-primary" href="/prospects/new">
-          New prospect
-        </Link>
-        <Link className="btn btn-secondary" href="/prospects">
-          View pipeline
-        </Link>
-      </div>
-    </div>
+      ) : <p className="workbench-panel-empty muted">{pipeline ? "No prospects yet. Open prospects to add your first lead." : "Pipeline data is temporarily unavailable."}</p>}
+    </section>
   );
 }

@@ -25,6 +25,7 @@ from app.routers.activities import _enrich_subject_titles
 from app.schemas import (
     ActivityListResponse,
     ActivityOut,
+    ClientPortalProjectOut,
     ClientSummary,
     ProjectListResponse,
     ProjectOut,
@@ -114,7 +115,7 @@ async def list_client_projects(
     return ProjectListResponse(items=items)
 
 
-@router.get("/projects/{project_id}", response_model=ProjectOut)
+@router.get("/projects/{project_id}", response_model=ClientPortalProjectOut)
 async def get_client_project(
     project_id: uuid.UUID,
     user: Annotated[User, Depends(get_current_user)],
@@ -132,10 +133,15 @@ async def get_client_project(
         ClientSummary(id=pc.client.id, name=pc.client.name, slug=pc.client.slug)
         for pc in client_rows.all()
     ]
-    return ProjectOut.model_validate(project).model_copy(
-        update={
+    base = ProjectOut.model_validate(project).model_dump()
+    return ClientPortalProjectOut.model_validate(
+        {
+            **base,
             "membership_role": acc.role,
             "clients_summary": clients_summary,
+            "can_view_tasks": acc.can_view_tasks,
+            "can_view_tickets": acc.can_view_tickets,
+            "can_create_tasks": acc.can_create_tasks,
         }
     )
 

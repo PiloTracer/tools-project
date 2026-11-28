@@ -1,43 +1,34 @@
 import Link from "next/link";
 
-export function DashboardSystem({
-  apiOk,
-  authLabel,
-  showUserAdmin,
-}: {
-  apiOk: boolean;
-  authLabel: string;
-  showUserAdmin: boolean;
-}) {
+async function healthSnapshot(): Promise<{ apiOk: boolean; authLabel: string; localEnabled: boolean }> {
+  const base = process.env.API_INTERNAL_URL?.replace(/\/+$/, "") || "http://api:8300";
+  const [health, auth] = await Promise.allSettled([
+    fetch(`${base}/healthz`, { cache: "no-store" }),
+    fetch(`${base}/v1/auth/config`, { cache: "no-store" }),
+  ]);
+  const healthData = health.status === "fulfilled" && health.value.ok ? await health.value.json().catch(() => null) : null;
+  const authData = auth.status === "fulfilled" && auth.value.ok ? await auth.value.json().catch(() => null) : null;
+  const methods = [authData?.oauth_enabled && "SSO", authData?.local_enabled && "Local accounts"].filter(Boolean);
+  return {
+    apiOk: healthData?.status === "ok",
+    authLabel: methods.join(" · ") || "API configuration unavailable",
+    localEnabled: Boolean(authData?.local_enabled),
+  };
+}
+
+export async function DashboardSystem({ showUserAdmin }: { showUserAdmin: boolean }) {
+  const { apiOk, authLabel, localEnabled } = await healthSnapshot();
   return (
-    <div className="dashboard-tile dashboard-tile--system">
-      <h2>System</h2>
-      <ul className="status-list">
-        <li className="status-row">
-          <span className={`status-dot ${apiOk ? "status-dot--ok" : "status-dot--bad"}`} />
-          <div>
-            <span className="status-row-label">API</span>
-            <span className={`status-row-value ${apiOk ? "" : "err"}`}>
-              {apiOk ? "Reachable" : "Check stack / ports"}
-            </span>
-          </div>
-        </li>
-        <li className="status-row">
-          <span className="status-dot status-dot--neutral" />
-          <div>
-            <span className="status-row-label">Auth</span>
-            <span className="status-row-value muted">{authLabel}</span>
-          </div>
-        </li>
-      </ul>
-      {showUserAdmin ? (
-        <div className="dashboard-system-footer">
-          <Link href="/admin/users" className="dashboard-footer-link">
-            User admin
-            <span className="muted"> · superusers</span>
-          </Link>
-        </div>
-      ) : null}
-    </div>
+    <details className="workbench-system">
+      <summary>
+        <span className={`status-dot ${apiOk ? "status-dot--ok" : "status-dot--bad"}`} aria-hidden />
+        <span>{apiOk ? "Service status" : "Service unavailable"}</span>
+      </summary>
+      <div className="workbench-system-details">
+        <span>API {apiOk ? "reachable" : "unreachable"}</span>
+        <span>{authLabel}</span>
+        {showUserAdmin && localEnabled ? <Link href="/admin/users">Manage users</Link> : null}
+      </div>
+    </details>
   );
 }

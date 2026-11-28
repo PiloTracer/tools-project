@@ -30,7 +30,17 @@ Open: **production deploy pending** for the Activity repair (committed this sess
 Active: **Activity tab repair complete** (kind validation, attachments, internal replies, pagination, live SSE, client visibility; 80 tests) — **awaiting production deploy** · **TNT iteration complete** (tenant context: single-tenant writes + multi-tenant selection; stack control plane + env-file contract) — **committed 2026-09-30** · **agent-query-api P0–P2 complete (2026-10-30)** — 154 tests green; version **0.1.4**; hosted 0.1.4 deploy pending (owner)
 
 ### Recommended next
-**Recommended next (one):** deploy this build (API + web). It adds Calendar, Workload, project Timeline (time, budget, task links), custom CRM fields, grouped reports, and more workflow templates. Email sync, a restart-safe workflow runner, and a separate search server are not in this build. After deploy: open Calendar and a project's Timeline.
+**Recommended next (one):** deploy this commit (`git pull` + `./bin/start.sh prd start`), then open the workspace home, search, Calendar, and a client project. After that, align search with the project directory for a cross-tenant admin and let people remove a saved calendar view. The visual template builder in `.work/plans/20261128-template-creator.md` stays proposed until requested.
+
+### Done this iteration (2026-11-28 workspace layout)
+- Grouped navigation, dashboard, and project directory for desktop and phone
+- Search limited to the current organization; CRM results for superusers only
+- Saved-view keys no longer collapse into one another; calendar hides task-list views
+- Client project page shows portal view and create permissions
+- Template creator proposed only (`.work/plans/20261128-template-creator.md`)
+
+### Recommended next (previous)
+**Previous:** deploy the 2026-11-27 blueprint (Calendar, Workload, Timeline, custom CRM fields, grouped reports). That build is on `main` as `fb57ea8` and is included in this deploy.
 
 ### Done this iteration (2026-11-27 blueprint increment)
 - Templates: customer onboarding (used when a prospect is won), engineering delivery, support queue, implementation, renewal

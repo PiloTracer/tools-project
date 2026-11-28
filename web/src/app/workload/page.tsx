@@ -1,51 +1,54 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useEffect, useState } from "react";
+import { apiServerFetch, fetchMe } from "@/shared/server/session";
 
-type Row = { assignee_id: string | null; name: string; open_tasks: number };
+type WorkloadRow = { assignee_id: string | null; name: string; open_tasks: number };
 
-export default function WorkloadPage() {
-  const [items, setItems] = useState<Row[]>([]);
-  const [error, setError] = useState<string | null>(null);
+export default async function WorkloadPage() {
+  const me = await fetchMe();
+  if (!me) redirect("/login?next=%2Fworkload");
+  if (me.client_contact_id && !me.is_superuser) redirect("/client/dashboard");
 
-  useEffect(() => {
-    void (async () => {
-      const r = await fetch("/api/planning/workload");
-      if (!r.ok) {
-        setError("Could not load workload");
-        return;
-      }
-      const data = (await r.json()) as { items: Row[] };
-      setItems(data.items ?? []);
-    })();
-  }, []);
-
-  const max = Math.max(1, ...items.map((row) => row.open_tasks));
+  let rows: WorkloadRow[] | null = null;
+  try {
+    const response = await apiServerFetch("/v1/planning/workload");
+    if (response.ok) rows = ((await response.json()) as { items: WorkloadRow[] }).items ?? [];
+  } catch {
+    // An unavailable API is shown separately from an empty workload.
+  }
+  const total = rows?.reduce((sum, row) => sum + row.open_tasks, 0) ?? 0;
+  const maximum = Math.max(1, ...(rows?.map(({ open_tasks }) => open_tasks) ?? []));
 
   return (
-    <div className="page-inner">
+    <main className="page-inner">
       <header className="page-header">
         <div className="page-header__text">
-          <span className="pill">Planning</span>
           <h1>Workload</h1>
-          <p className="muted page-header__lead">Open tasks by assignee on projects you belong to.</p>
+          <p className="muted page-header__lead">See how open tasks are distributed across your projects.</p>
         </div>
       </header>
-      {error ? <p className="err">{error}</p> : null}
-      <div className="stack" style={{ gap: "0.6rem", maxWidth: 640 }}>
-        {items.map((row) => (
-          <div key={row.assignee_id ?? "none"}>
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>{row.name}</span>
-              <span className="muted text-sm">{row.open_tasks}</span>
-            </div>
-            <div style={{ height: 8, background: "var(--surface)", borderRadius: 99, marginTop: 4 }}>
-              <div style={{ width: `${(row.open_tasks / max) * 100}%`, height: "100%", background: "var(--accent)", borderRadius: 99 }} />
-            </div>
+      <section className="workbench-panel" aria-labelledby="workload-overview">
+        <div className="workbench-panel-heading">
+          <h2 id="workload-overview">Open tasks by assignee</h2>
+          {rows ? <span className="muted text-sm">{total} open task{total === 1 ? "" : "s"}</span> : null}
+        </div>
+        {rows === null ? (
+          <div className="workbench-panel-empty">
+            <p className="err" role="alert">Could not load workload.</p>
+            <form action="/workload"><button className="btn btn-secondary" type="submit">Try again</button></form>
           </div>
-        ))}
-        {items.length === 0 && !error ? <p className="muted text-sm">No open tasks.</p> : null}
-      </div>
-    </div>
+        ) : rows.length === 0 ? <p className="workbench-panel-empty muted">There are no open tasks in your projects.</p> : (
+          <ul className="workbench-panel-list workbench-workload">
+            {rows.map(({ assignee_id, name, open_tasks }) => (
+              <li key={assignee_id ?? "unassigned"}>
+                <strong>{name}</strong>
+                <span className="workbench-stage-track" aria-hidden><span style={{ width: `${open_tasks / maximum * 100}%` }} /></span>
+                <span className="muted text-sm">{open_tasks}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
   );
 }

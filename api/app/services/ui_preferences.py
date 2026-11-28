@@ -49,7 +49,7 @@ def merge_ui_preferences(existing: dict | None, patch: dict[str, Any]) -> dict[s
         for key, val in list(patch["saved_views"].items())[:20]:
             if not isinstance(key, str) or not isinstance(val, dict):
                 continue
-            name = key.strip()[:40]
+            name = key.strip()[:80]
             if not name:
                 continue
             if val.get("remove") is True:

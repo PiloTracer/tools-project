@@ -8,7 +8,7 @@ interface TenantChoice {
   tenant_name: string;
 }
 
-export function LocalLoginForm({ tenantSlug, next }: { tenantSlug?: string | null; next?: string }) {
+export function LocalLoginForm({ tenantSlug, next, submitLabel = "Sign in with email" }: { tenantSlug?: string | null; next?: string; submitLabel?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -54,9 +54,9 @@ export function LocalLoginForm({ tenantSlug, next }: { tenantSlug?: string | nul
   }
 
   return (
-    <form className="stack" onSubmit={onSubmit}>
+    <form className="stack" onSubmit={onSubmit} aria-busy={pending}>
       {error ? (
-        <p role="alert">
+        <p role="alert" className="err">
           <strong>{error}</strong>
         </p>
       ) : null}
@@ -67,7 +67,8 @@ export function LocalLoginForm({ tenantSlug, next }: { tenantSlug?: string | nul
             <button
               key={c.tenant_slug}
               type="button"
-              className="button"
+              className="btn btn-secondary"
+              disabled={pending}
               onClick={() => { setSelectedTenant(c.tenant_slug); setChoices(null); doLogin(c.tenant_slug); }}
             >
               {c.tenant_name}
@@ -76,33 +77,33 @@ export function LocalLoginForm({ tenantSlug, next }: { tenantSlug?: string | nul
         </div>
       ) : (
         <>
-          <label className="stack" style={{ display: "block" }}>
-        <span className="muted">Email</span>
-        <input
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={{ width: "100%", padding: "0.5rem", borderRadius: 6, border: "1px solid #cbd5e1" }}
-        />
-      </label>
-      <label className="stack" style={{ display: "block" }}>
-        <span className="muted">Password</span>
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{ width: "100%", padding: "0.5rem", borderRadius: 6, border: "1px solid #cbd5e1" }}
-        />
-      </label>
-      <button className="btn btn-primary" type="submit" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in with email"}
-      </button>
+          <label className="field">
+            <span className="label">Email</span>
+            <input
+              className="input"
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Password</span>
+            <input
+              className="input"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <button className="btn btn-primary" type="submit" disabled={pending}>
+            {pending ? "Signing in…" : submitLabel}
+          </button>
         </>
       )}
     </form>

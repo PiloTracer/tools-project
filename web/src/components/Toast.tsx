@@ -28,7 +28,7 @@ export function toast(message: unknown, kind: ToastKind = "success") {
   }, 3500);
 }
 
-export function ToastContainer() {
+export function ToastContainer({ withinDialog = false }: { withinDialog?: boolean }) {
   const [items, setItems] = useState<typeof toastQueue>([]);
 
   useEffect(() => {
@@ -39,29 +39,21 @@ export function ToastContainer() {
     };
   }, []);
 
-  if (items.length === 0) return null;
+  const visible = withinDialog ? items.filter((item) => item.kind === "error") : items;
+  if (visible.length === 0) return null;
 
   return (
     <div
       aria-live="polite"
-      style={{
-        position: "fixed",
-        bottom: "1.5rem",
-        right: "1.5rem",
-        zIndex: "var(--z-toast)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.5rem",
-        maxWidth: "380px",
-      }}
+      className={withinDialog ? "workbench-toasts workbench-toasts-inline" : "workbench-toasts"}
     >
-      {items.map((t) => (
+      {visible.map((t) => (
         <div
           key={t.id}
           style={{
             padding: "0.65rem 1rem",
             borderRadius: "var(--radius-md)",
-            background: t.kind === "success" ? "rgb(74 222 128 / 15%)" : "rgb(251 113 133 / 15%)",
+            background: `color-mix(in srgb, ${t.kind === "success" ? "var(--success)" : "var(--danger)"} 17%, var(--bg-elevated))`,
             border: `1px solid ${t.kind === "success" ? "rgb(74 222 128 / 35%)" : "rgb(251 113 133 / 35%)"}`,
             color: t.kind === "success" ? "var(--success)" : "var(--danger)",
             fontSize: "0.9rem",

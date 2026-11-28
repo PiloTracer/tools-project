@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 import { TENANT_COOKIE } from "@/shared/server/tenant";
 import type { MeResponse } from "@/shared/types/me";
@@ -30,7 +31,7 @@ export async function getTenantSlugFromCookies(): Promise<string | null> {
 }
 
 /** Server-side: current user from API, or null if anonymous / invalid token. */
-export async function fetchMe(): Promise<MeResponse | null> {
+export const fetchMe = cache(async (): Promise<MeResponse | null> => {
   const token = await getBearerFromCookies();
   if (!token) return null;
   try {
@@ -46,7 +47,7 @@ export async function fetchMe(): Promise<MeResponse | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function apiServerFetch(
   path: string,

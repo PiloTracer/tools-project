@@ -366,6 +366,17 @@ async def test_internal_visibility_and_client_portal_scoping(
     assert [row["id"] for row in internal.json()["items"]] == [secret_note["id"]]
 
     client_headers = auth_header(client_user)
+    portal_project = await client.get(
+        f"/v1/me/client/projects/{project.id}",
+        headers=client_headers,
+    )
+    assert portal_project.status_code == 200, portal_project.text
+    detail = portal_project.json()
+    assert detail["membership_role"] == "contribute"
+    assert detail["can_view_tasks"] is True
+    assert detail["can_view_tickets"] is False
+    assert detail["can_create_tasks"] is False
+
     project_feed = await client.get(
         f"/v1/projects/{project.id}/activities?limit=200",
         headers=client_headers,

@@ -1,3 +1,5 @@
+export type SavedView = { label: string; query: string };
+
 export type MeResponse = {
   id: string;
   email: string;
@@ -10,4 +12,5 @@ export type MeResponse = {
   tenant_id?: string | null;
   tenant_slug?: string | null;
   tenant_name?: string | null;
+  ui_preferences?: { saved_views?: Record<string, SavedView> };
 };

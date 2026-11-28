@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import { Badge, stageBadgeVariant } from "@/components/Badge";
 import { DataTable, type Column } from "@/components/DataTable";
@@ -307,7 +308,7 @@ export default function ProspectsPage() {
       key: "company_name",
       label: "Company",
       sortable: true,
-      render: (r) => <span style={{ fontWeight: 600 }}>{r.company_name}</span>,
+      render: (r) => <Link className="workbench-table-link" href={`/prospects/${r.id}`} prefetch={false}>{r.company_name}</Link>,
     },
     {
       key: "pipeline_stage",

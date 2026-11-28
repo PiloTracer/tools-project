@@ -2,7 +2,18 @@
 
 > **Path:** `<repo-root>/.work.ui/context/HANDOFF_UI.md` · Maintained by **`ui-*` skills**. Session bookends: **`@session-control`**.
 
-## Latest action (@ui-director via @x-director)
+## Latest action
+
+**Date:** 2026-11-28
+
+**Request:** Redesign the workspace, fix calendar saved views, and verify client onboarding and portal access.
+
+- Reorganized workspace navigation, search, dashboard, project directory, and shared controls for desktop and mobile.
+- Verified the calendar’s existing `test` view, filtering, saving, reset, and applying saved views.
+- Verified local workspace and portal sign-in, client and contact setup in the admin UI, project linking, and applying and removing portal permissions. The local demo account remains linked to `Portal Demo Project f3ebf0` with all three portal permissions enabled.
+- Passed browser smoke tests, 192 API tests, web lint and type checks, and the production web image build. Keyboard focus, mobile layout, and 13 workbench contrast pairs were checked. Production deployment and a full accessibility audit were outside this verification.
+
+## Prior action (@ui-director via @x-director)
 **Date:** 2026-11-24
 **Request:** CRM Giro/Zona/Fuente + Customize fields preference UI
 **Classified bucket:** ui-component (degraded into engineering pass — existing CRM screens)
@@ -21,11 +32,9 @@
 
 ## Session status
 
-**Open:** 2026-06-18
+**Closed:** 2026-11-28 — Workspace layout committed with the engineering close (TPR-T-15). Navigation, dashboard, project directory, and shared controls shipped together. A full accessibility audit was not run.
 
-**Updated:** 2026-06-19
-
-**Closed:** 2026-06-19
+**Updated:** 2026-11-28
 
 **UI layer state:** Milestone **Batch J — CRM Pipeline Front-End** closed. All UIS concepts passed, all verifiers green.
 

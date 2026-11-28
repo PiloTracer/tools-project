@@ -57,44 +57,22 @@ export default async function LoginPage({
   const cfg = await authConfigFromApi();
 
   return (
-    <div className="page-inner">
-    <main className="card stack">
-      <h1>Sign in</h1>
-      {err ? (
-        <p role="alert">
-          <strong>{err}</strong>
-          {hint ? ` — ${hint}` : null}
-        </p>
-      ) : null}
-      {oauthErr ? (
-        <p className="muted">
-          Provider error: <code>{oauthErr}</code>
-        </p>
-      ) : null}
-
-      {cfg.oauth_enabled ? (
-        <p>
-          <Link className="btn btn-primary" href="/sign-in">
-            Continue with SSO (tools-dashboard)
+    <main className="workbench-auth">
+      <div className="card stack-lg">
+        <h1>Sign in</h1>
+        <p className="muted">Access your project workspace.</p>
+        {err ? <p className="err" role="alert">{hint ?? "Sign-in failed. Please try again."}</p> : null}
+        {oauthErr ? <p className="muted">Provider error <code>{oauthErr}</code></p> : null}
+        {cfg.oauth_enabled ? (
+          <Link className={`btn ${cfg.local_enabled ? "btn-secondary" : "btn-primary"}`} href="/sign-in" prefetch={false}>
+            Continue with SSO
           </Link>
-        </p>
-      ) : (
-        <p className="muted">SSO is disabled for this deployment.</p>
-      )}
-
-      {cfg.local_enabled ? (
-        <>
-          <p className="muted">Or sign in with a local account:</p>
-          <LocalLoginForm tenantSlug={cfg.tenant?.slug || null} next={next} />
-        </>
-      ) : (
-        <p className="muted">Local accounts are disabled for this deployment.</p>
-      )}
-
-      <p className="muted">
-        <Link href="/">← Back to home</Link>
-      </p>
+        ) : null}
+        {cfg.oauth_enabled && cfg.local_enabled ? <div className="workbench-auth-divider">or use your email</div> : null}
+        {cfg.local_enabled ? <LocalLoginForm tenantSlug={cfg.tenant?.slug || null} next={next} /> : null}
+        {!cfg.oauth_enabled && !cfg.local_enabled ? <p className="err">No sign-in methods are enabled. Contact your administrator.</p> : null}
+      </div>
+      <Link className="workbench-auth-return" href="/client/login">Signing in as a client? Open the client portal</Link>
     </main>
-    </div>
   );
 }

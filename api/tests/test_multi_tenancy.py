@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +19,7 @@ from app.models.prospect import Prospect
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.auth_local import create_local_access_token, hash_password
+from tests.factories import add_member, create_client, create_project
 
 
 def auth_header(user: User) -> dict:
@@ -57,6 +59,39 @@ async def _create_user_in_tenant(
     await db.flush()
     await db.refresh(user)
     return user
+
+
+@pytest.mark.usefixtures("multi_tenant_on")
+async def test_workspace_search_scopes_projects_and_crm_to_selected_tenant(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    first = await _create_tenant(db, "search-first", "Search First")
+    second = await _create_tenant(db, "search-second", "Search Second")
+    admin = await _create_user_in_tenant(db, None, "search-admin@example.com", is_superuser=True)
+    member = await _create_user_in_tenant(db, first, "search-member@example.com")
+    first_project = await create_project(
+        db, name="Scout Project One", slug="scout-one", owner_id=admin.id, tenant_id=first.id
+    )
+    second_project = await create_project(
+        db, name="Scout Project Two", slug="scout-two", owner_id=admin.id, tenant_id=second.id
+    )
+    await add_member(db, first_project.id, admin.id)
+    await add_member(db, second_project.id, admin.id)
+    await add_member(db, first_project.id, member.id)
+    first_client = await create_client(db, name="Scout Client One", slug="scout-client-one", created_by=admin.id, tenant_id=first.id)
+    await create_client(db, name="Scout Client Two", slug="scout-client-two", created_by=admin.id, tenant_id=second.id)
+
+    path = "/v1/me/search?q=Scout"
+    no_tenant = await client.get(path, headers=auth_header(admin))
+    assert no_tenant.status_code == 401
+
+    scoped = await client.get(path, headers={**auth_header(admin), "X-Tenant-Slug": first.slug})
+    assert scoped.status_code == 200
+    assert {row["id"] for row in scoped.json()} == {str(first_project.id), str(first_client.id)}
+
+    limited = await client.get(path, headers=auth_header(member))
+    assert limited.status_code == 200
+    assert {row["id"] for row in limited.json()} == {str(first_project.id)}
 
 
 @pytest.mark.asyncio

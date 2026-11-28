@@ -1,8 +1,16 @@
 # NEXT_UI — UI planning backlog
 
+## 2026-11-28 workspace redesign
+
+1. Keep existing destinations and permissions. Group links by workflow, make the current section visible, and expose search and navigation on small screens.
+2. Give the dashboard and project directory clearer priorities. Build shared styling for project tabs, forms, dialogs, tables, and sign-in. Retain the dark workspace and use local system fonts.
+3. Smoke-check the existing local stack, cover keyboard and responsive behavior where verifiable, and run lint, type checking, and a production build. Record any gaps with the results.
+
+Completed on 2026-11-28. See the [UI handoff](../context/HANDOFF_UI.md#latest-action) for verification results and scope.
+
 > **Path:** `<repo-root>/.work.ui/plans/NEXT_UI.md` · **`@ui-component-build`** owns `## Current UI iteration`.
 
-**Updated:** 2026-11-20
+**Updated:** 2026-11-28
 
 ---
 

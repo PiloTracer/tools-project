@@ -105,7 +105,7 @@ export default async function ProjectSettingsPage({
 
       <CommitReadinessCard projectId={id} />
 
-      <div className="card wide stack">
+      <div id="client-access" className="card wide stack workbench-anchor">
         <ClientSettingsForm
           projectId={id}
           canEdit={canEditSettings}

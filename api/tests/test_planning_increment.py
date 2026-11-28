@@ -11,6 +11,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.factories import auth_header, create_project, create_user
 
 
+async def test_saved_project_views_keep_distinct_keys_and_existing_calendar_views(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    user = await create_user(db, email="saved-views@example.com")
+    prefix = f"tasks-{uuid.uuid4()}-"
+    previous = {"test": {"label": "Calendar view", "query": "all"}}
+    user.ui_preferences = {"saved_views": previous}
+    await db.flush()
+    new_views = {
+        f"{prefix}assigned": {"label": "Assigned", "query": "view=table"},
+        f"{prefix}milestone": {"label": "Milestone", "query": "view=milestones"},
+    }
+    response = await client.patch("/v1/auth/me/preferences", headers=auth_header(user), json={"saved_views": new_views})
+    assert response.status_code == 200
+    assert response.json()["ui_preferences"]["saved_views"] == {**previous, **new_views}
+
+
 async def test_plain_task_create_still_has_no_recurrence(client: AsyncClient, db: AsyncSession) -> None:
     user = await create_user(db, email=f"plan-{uuid.uuid4().hex[:8]}@example.com", is_superuser=True)
     project = await create_project(db, name="Plain board", slug=f"plain-{uuid.uuid4().hex[:6]}", owner_id=user.id)

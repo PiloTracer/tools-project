@@ -24,12 +24,25 @@
 **Next recommended:** `@code-implementation plan - project-templates`
 
 ## Session status
-**Closed:** 2026-11-27 — **Blueprint increment on the current stack.** Added onboarding and delivery templates plus support, implementation, and renewal. Calendar, workload, timeline, time and budget, custom fields, CRM edit history, task links, optional recurrence, grouped reports, and Postgres full-text search. Email sync, a durable workflow runner, and a separate search server are documented and not built. Plan: `.work/plans/20261127-blueprint-increment.md`.
-**Updated:** 2026-11-27
-**Repository state:** this close commit on `main`.
-**Recommended pick-up:** production deploy (`git pull` + `./bin/start.sh prd start`), then open Calendar, a project Timeline, and Reports.
-**Open owner actions:** production deploy; optional `MULTI_TENANCY_ENABLED=true` for subdomain UX only.
+**Closed:** 2026-11-28 — **Workspace layout committed (TPR-T-15).** The menu, dashboard, project directory, and shared controls now share one layout. Search stays in the current organization. Saved view names no longer collide. A client project shows its portal permissions. A visual template builder is proposed and not built.
+**Updated:** 2026-11-28
+**Repository state:** this close commit on `main`. Production still runs the previous build until deploy.
+**Recommended pick-up:** `.work/plans/NEXT.md` — deploy, then the search and calendar follow-ups.
+**Open owner actions:** production deploy (`git pull` + `./bin/start.sh prd start`); align search with the project directory for a cross-tenant admin; let people remove a saved calendar view; template creator stays proposed until requested; optional `MULTI_TENANCY_ENABLED=true` for subdomain UX only.
 **Explicit unknowns:** UNKNOWNS #8 (webhook tenant filter) remains open.
+
+### What this cycle produced (2026-11-28)
+
+| Artifact | Change |
+|----------|--------|
+| `web/src/components/WorkspaceNavigation.tsx`, `web/src/app/workbench.css` | Grouped navigation, shared layout, desktop and phone |
+| `web/src/app/page.tsx`, `web/src/app/projects/ProjectDirectory.tsx` | Dashboard priorities and a filterable project directory |
+| `web/src/components/CmdkPalette.tsx`, `web/src/app/api/me/search/route.ts`, `api/app/routers/me_focus.py` | Workspace search limited to the current organization; CRM hits for superusers only |
+| `api/app/services/ui_preferences.py`, `web/src/app/calendar/CalendarAgenda.tsx` | Saved-view keys long enough to stay distinct; calendar hides task-list views |
+| `api/app/routers/client_portal.py`, `web/src/app/client/projects/[id]/page.tsx` | Portal project detail includes view and create permissions |
+| `.work/plans/20261128-template-creator.md` | Proposed visual template builder. Not implemented |
+
+**Prior Closed:** 2026-11-27 — **Blueprint increment on the current stack.** Added onboarding and delivery templates plus support, implementation, and renewal. Calendar, workload, timeline, time and budget, custom fields, CRM edit history, task links, optional recurrence, grouped reports, and Postgres full-text search. Email sync, a durable workflow runner, and a separate search server are documented and not built. Plan: `.work/plans/20261127-blueprint-increment.md`.
 
 **Prior Closed:** 2026-11-24 — **CRM Giro/Zona/Fuente + Customize fields.**
 

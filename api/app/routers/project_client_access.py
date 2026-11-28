@@ -155,8 +155,12 @@ async def create_client_access(
         project_id=project_id,
         client_contact_id=body.client_contact_id,
         role=body.role,
-        can_view_tasks=True,
-        can_view_tickets=body.role in ("contribute", "decision_maker"),
+        can_view_tasks=body.can_view_tasks,
+        can_view_tickets=(
+            body.can_view_tickets
+            if body.can_view_tickets is not None
+            else body.role in ("contribute", "decision_maker")
+        ),
         can_create_tasks=body.can_create_tasks,
         created_by=user.id,
     )

@@ -1,65 +1,19 @@
-"use client";
+import Link from "next/link";
 
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { LocalLoginForm } from "@/components/LocalLoginForm";
+import { localEnabledServer } from "@/shared/server/auth-flags";
 
 export default function ClientLoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    try {
-      const r = await fetch("/api/auth/local/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
-        setError(d.detail || "Login failed");
-        return;
-      }
-      router.push("/client/dashboard");
-    } catch {
-      setError("Network error");
-    }
-  }
-
   return (
-    <div className="page-inner">
-      <main className="card stack" style={{ maxWidth: "24rem", margin: "4rem auto" }}>
-        <h1>Client Portal</h1>
-        <p className="muted text-sm">Sign in to access your projects.</p>
-        {error ? <p role="alert" className="err">{error}</p> : null}
-        <form onSubmit={handleSubmit} className="stack-lg">
-          <label className="field">
-            <span className="label">Email</span>
-            <input
-              className="input"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoFocus
-            />
-          </label>
-          <label className="field">
-            <span className="label">Password</span>
-            <input
-              className="input"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </label>
-          <button type="submit" className="btn btn-primary">Sign in</button>
-        </form>
-      </main>
-    </div>
+    <main className="workbench-auth">
+      <div className="card stack-lg">
+        <h1>Client portal</h1>
+        <p className="muted">Sign in to access the projects shared with you.</p>
+        {localEnabledServer() ? <LocalLoginForm next="/client/dashboard" submitLabel="Sign in" /> : (
+          <p className="err">Client sign-in is disabled. Contact your project administrator for access.</p>
+        )}
+      </div>
+      <Link className="workbench-auth-return" href="/login">Open workspace sign-in</Link>
+    </main>
   );
 }

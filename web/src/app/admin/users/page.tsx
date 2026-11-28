@@ -74,12 +74,13 @@ export default async function AdminUsersPage() {
   return (
     <div className="page-inner">
       <main className="stack-lg wide" style={{ maxWidth: "960px", margin: "0 auto" }}>
-        <div>
-          <h1>User administration</h1>
-          <p className="muted text-sm">
-            Manage all users, their roles, and project memberships.
-          </p>
-        </div>
+        <header className="page-header">
+          <div className="page-header__text">
+            <h1>User administration</h1>
+            <p className="muted page-header__lead">Manage accounts, project memberships, and client contact links.</p>
+          </div>
+          <Link className="btn btn-secondary" href="/clients">Manage clients</Link>
+        </header>
         <AdminUsersPanel initialUsers={rows} currentUserId={meId} />
         <p>
           <Link href="/">← Home</Link>

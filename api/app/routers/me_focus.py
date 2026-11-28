@@ -4,12 +4,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.deps import get_current_user
+from app.deps import get_current_tenant, get_current_user
 from app.models.activity import Activity
 from app.models.client import Client
 from app.models.mention import Mention
@@ -309,13 +309,18 @@ async def search_refs(
 async def unified_search(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    request: Request,
     q: str = Query(default="", min_length=1),
     limit: int = Query(default=15, ge=1, le=50),
 ):
     """Unified search across projects, tasks, tickets, clients, and prospects."""
     term = q.strip()
     results: list[UnifiedSearchHit] = []
-    bound_tenant = user.tenant_id
+    if not term:
+        return results
+    tenant = await get_current_tenant(request, db)
+    if tenant is None:
+        return results
 
     # Get projects the user can access
     member_subq = select(ProjectMember.project_id).where(ProjectMember.user_id == user.id)
@@ -324,7 +329,7 @@ async def unified_search(
     if len(results) < limit:
         stmt = (
             select(Project.id, Project.name, Project.slug)
-            .where(Project.id.in_(member_subq))
+            .where(Project.id.in_(member_subq), Project.tenant_id == tenant.id)
             .where(
                 or_(
                     Project.name.ilike(f"%{term}%"),
@@ -334,8 +339,6 @@ async def unified_search(
             .order_by(Project.updated_at.desc())
             .limit(limit - len(results))
         )
-        if bound_tenant is not None:
-            stmt = stmt.where(Project.tenant_id == bound_tenant)
         rows = (await db.execute(stmt)).all()
         for pid, name, slug in rows:
             results.append(UnifiedSearchHit(
@@ -349,7 +352,7 @@ async def unified_search(
         stmt = (
             select(Task.id, Task.title, Task.ref, Task.project_id, Project.name)
             .join(Project, Task.project_id == Project.id)
-            .where(Task.project_id.in_(member_subq))
+            .where(Task.project_id.in_(member_subq), Project.tenant_id == tenant.id)
             .where(
                 (Task.title.ilike(f"%{term}%"))
                 | (Task.ref.ilike(f"{term}%"))
@@ -358,8 +361,6 @@ async def unified_search(
             .order_by(Task.updated_at.desc())
             .limit(limit - len(results))
         )
-        if bound_tenant is not None:
-            stmt = stmt.where(Project.tenant_id == bound_tenant)
         rows = (await db.execute(stmt)).all()
         for tid, title, ref, pid, pname in rows:
             results.append(UnifiedSearchHit(
@@ -374,13 +375,11 @@ async def unified_search(
         stmt = (
             select(Ticket.id, Ticket.title, Ticket.ref, Ticket.project_id, Project.name)
             .join(Project, Ticket.project_id == Project.id)
-            .where(Ticket.project_id.in_(member_subq))
+            .where(Ticket.project_id.in_(member_subq), Project.tenant_id == tenant.id)
             .where((Ticket.title.ilike(f"%{term}%")) | (Ticket.ref.ilike(f"{term}%")))
             .order_by(Ticket.updated_at.desc())
             .limit(limit - len(results))
         )
-        if bound_tenant is not None:
-            stmt = stmt.where(Project.tenant_id == bound_tenant)
         rows = (await db.execute(stmt)).all()
         for tid, title, ref, pid, pname in rows:
             results.append(UnifiedSearchHit(
@@ -390,10 +389,11 @@ async def unified_search(
                 kind="ticket",
             ))
 
-    # Clients (all authenticated users can search)
-    if len(results) < limit:
+    # CRM search follows the same admin requirement as the CRM directories.
+    if user.is_superuser and len(results) < limit:
         stmt = (
             select(Client.id, Client.name, Client.slug)
+            .where(Client.tenant_id == tenant.id)
             .where(
                 or_(
                     Client.name.ilike(f"%{term}%"),
@@ -403,8 +403,6 @@ async def unified_search(
             .order_by(Client.name.asc())
             .limit(limit - len(results))
         )
-        if bound_tenant is not None:
-            stmt = stmt.where(Client.tenant_id == bound_tenant)
         rows = (await db.execute(stmt)).all()
         for cid, name, slug in rows:
             results.append(UnifiedSearchHit(
@@ -412,10 +410,10 @@ async def unified_search(
                 href=f"/clients/{cid}", kind="client",
             ))
 
-    # Prospects (all authenticated users can search)
-    if len(results) < limit:
+    if user.is_superuser and len(results) < limit:
         stmt = (
             select(Prospect.id, Prospect.company_name, Prospect.pipeline_stage)
+            .where(Prospect.tenant_id == tenant.id)
             .where(
                 or_(
                     Prospect.company_name.ilike(f"%{term}%"),
@@ -427,8 +425,6 @@ async def unified_search(
             .order_by(Prospect.updated_at.desc())
             .limit(limit - len(results))
         )
-        if bound_tenant is not None:
-            stmt = stmt.where(Prospect.tenant_id == bound_tenant)
         rows = (await db.execute(stmt)).all()
         for pid, company, stage in rows:
             results.append(UnifiedSearchHit(

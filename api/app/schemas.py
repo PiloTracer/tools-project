@@ -230,6 +230,12 @@ class ProjectHealth(BaseModel):
     oldest_open_ticket_days: int | None = None
 
 
+class ClientPortalProjectOut(ProjectOut):
+    can_view_tasks: bool
+    can_view_tickets: bool
+    can_create_tasks: bool
+
+
 class ProjectListResponse(BaseModel):
     items: list[ProjectOut]
 
@@ -1400,6 +1406,8 @@ class ClientSummary(BaseModel):
 class ClientAccessCreate(BaseModel):
     client_contact_id: uuid.UUID
     role: str = "view"
+    can_view_tasks: bool = True
+    can_view_tickets: bool | None = None
     can_create_tasks: bool = False
 
 

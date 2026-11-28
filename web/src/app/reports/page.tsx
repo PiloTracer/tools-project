@@ -38,7 +38,7 @@ export default function ReportsPage() {
           <span className="pill">Analytics</span>
           <h1>Reports</h1>
           <p className="muted page-header__lead">
-            Export project data to Excel spreadsheets for offline analysis.
+            Download client and pipeline data or build a grouped report.
           </p>
         </div>
       </header>
@@ -47,7 +47,7 @@ export default function ReportsPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))",
             gap: "1rem",
           }}
         >

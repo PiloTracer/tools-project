@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 
@@ -18,6 +18,21 @@ type Profit = {
   currency: string;
 };
 
+async function fetchTimeline(projectId: string, signal?: AbortSignal) {
+  const base = `/api/projects/${projectId}`;
+  const [tasks, dependencies, profitability] = await Promise.all([
+    fetch(`${base}/tasks`, { signal }),
+    fetch(`${base}/dependencies`, { signal }),
+    fetch(`${base}/profitability`, { signal }),
+  ]);
+  if (!tasks.ok || !dependencies.ok) throw new Error("Could not load the timeline");
+  return {
+    tasks: ((await tasks.json()) as { items?: TaskRow[] }).items ?? [],
+    deps: ((await dependencies.json()) as { items?: Dep[] }).items ?? [],
+    profit: profitability.ok ? (await profitability.json()) as Profit : null,
+  };
+}
+
 export default function GanttPage() {
   const params = useParams();
   const id = params.id as string;
@@ -30,30 +45,29 @@ export default function GanttPage() {
   const [revenue, setRevenue] = useState("");
   const [hourly, setHourly] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [timelineError, setTimelineError] = useState<string | null>(null);
+  const [startTime] = useState(() => Date.now());
 
-  async function load() {
-    const [tr, dr, pr] = await Promise.all([
-      fetch(`/api/projects/${id}/tasks`),
-      fetch(`/api/projects/${id}/dependencies`),
-      fetch(`/api/projects/${id}/profitability`),
-    ]);
-    if (tr.ok) {
-      const body = (await tr.json()) as { items: TaskRow[] };
-      setTasks(body.items ?? []);
-    }
-    if (dr.ok) {
-      const body = (await dr.json()) as { items: Dep[] };
-      setDeps(body.items ?? []);
-    }
-    if (pr.ok) setProfit((await pr.json()) as Profit);
-  }
-
-  useEffect(() => {
-    void load();
+  const load = useCallback((signal?: AbortSignal) => {
+    void fetchTimeline(id, signal).then((timeline) => {
+      if (signal?.aborted) return;
+      setTasks(timeline.tasks);
+      setDeps(timeline.deps);
+      setProfit(timeline.profit);
+      setTimelineError(null);
+    }).catch(() => {
+      if (!signal?.aborted) setTimelineError("Could not load the timeline.");
+    });
   }, [id]);
 
-  const spanStart = Date.now() - 7 * 86400000;
-  const spanEnd = Date.now() + 21 * 86400000;
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const spanStart = startTime - 7 * 86400000;
+  const spanEnd = startTime + 21 * 86400000;
 
   function barStyle(task: TaskRow): { left: string; width: string } {
     const start = new Date(task.created_at).getTime();
@@ -71,6 +85,7 @@ export default function GanttPage() {
       <ProjectSubNav projectId={id} current="gantt" />
       <h1>Timeline</h1>
       <p className="muted text-sm">Each bar runs from the day the task was created to its due date. Linking tasks does not move those dates.</p>
+      {timelineError ? <p className="err" role="alert">{timelineError} <button type="button" className="btn btn-secondary btn-sm" onClick={() => load()}>Retry</button></p> : null}
       <div className="stack" style={{ gap: "0.45rem" }}>
         {tasks.map((task) => (
           <div key={task.id} style={{ display: "grid", gridTemplateColumns: "180px 1fr", gap: "0.5rem", alignItems: "center" }}>
@@ -97,11 +112,11 @@ export default function GanttPage() {
             if (r.ok) void load();
           }}
         >
-          <select className="input" value={pred} onChange={(e) => setPred(e.target.value)} required>
+          <select className="input" aria-label="Predecessor" value={pred} onChange={(e) => setPred(e.target.value)} required>
             <option value="">Predecessor</option>
             {tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
           </select>
-          <select className="input" value={succ} onChange={(e) => setSucc(e.target.value)} required>
+          <select className="input" aria-label="Successor" value={succ} onChange={(e) => setSucc(e.target.value)} required>
             <option value="">Successor</option>
             {tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
           </select>

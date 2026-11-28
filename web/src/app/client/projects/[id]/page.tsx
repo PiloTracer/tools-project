@@ -12,6 +12,9 @@ type ProjectRow = {
   description: string | null;
   status: string;
   membership_role?: string | null;
+  can_view_tasks?: boolean;
+  can_view_tickets?: boolean;
+  can_create_tasks?: boolean;
 };
 
 type ActivityRow = {
@@ -80,27 +83,29 @@ export default async function ClientProjectPage({
   const tickets: TicketRow[] = ticketsRes.ok ? (await ticketsRes.json()).items : [];
 
   const role = project.membership_role ?? "view";
-  const canContribute = role === "contribute" || role === "decision_maker";
+  const viewTasks = project.can_view_tasks ?? tasksRes.ok;
+  const viewTickets = project.can_view_tickets ?? ticketsRes.ok;
+  const createTasks = project.can_create_tasks ?? (role === "contribute" || role === "decision_maker");
 
   return (
-    <div className="page-inner stack-lg">
+    <main className="page-inner stack-lg">
       <div>
         <Link href="/client/dashboard" className="muted text-sm">← Dashboard</Link>
         <h1 style={{ marginTop: "0.25rem" }}>{project.name}</h1>
         {project.description ? (
           <p className="muted">{project.description}</p>
         ) : null}
-        <p className="muted text-sm">Role: {role}</p>
+        <p className="muted text-sm">Role: {role.replaceAll("_", " ")}</p>
       </div>
 
-      {canContribute && (
+      {createTasks && (
         <ClientTaskCreateForm projectId={id} />
       )}
 
-      <section className="card stack">
-        <h2>Your tasks</h2>
-        {tasks.length === 0 ? (
-          <p className="muted">No tasks assigned to you.</p>
+      {viewTasks ? <section className="card wide stack">
+        <h2>Tasks</h2>
+        {!tasksRes.ok ? <p role="alert" className="err">Could not load tasks.</p> : tasks.length === 0 ? (
+          <p className="muted">No tasks assigned to your organization.</p>
         ) : (
           <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>
             {tasks.map((task) => (
@@ -117,12 +122,14 @@ export default async function ClientProjectPage({
             ))}
           </ul>
         )}
-      </section>
+      </section> : null}
 
-      {canContribute && tickets.length > 0 && (
-        <section className="card stack">
+      {viewTickets && (
+        <section className="card wide stack">
           <h2>Tickets</h2>
-          <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>
+          {!ticketsRes.ok ? <p role="alert" className="err">Could not load tickets.</p> : tickets.length === 0 ? (
+            <p className="muted">No tickets assigned to your organization.</p>
+          ) : <ul className="stack-sm" style={{ listStyle: "none", padding: 0 }}>
             {tickets.map((ticket) => (
               <li key={ticket.id} className="card">
                 <strong>
@@ -134,11 +141,11 @@ export default async function ClientProjectPage({
                 </p>
               </li>
             ))}
-          </ul>
+          </ul>}
         </section>
       )}
 
-      <section className="card stack">
+      <section className="card wide stack">
         <h2>Activity</h2>
         {activities.length === 0 ? (
           <p className="muted">No public activity yet.</p>
@@ -146,6 +153,6 @@ export default async function ClientProjectPage({
           <ActivityList activities={activities} projectId={id} />
         )}
       </section>
-    </div>
+    </main>
   );
 }

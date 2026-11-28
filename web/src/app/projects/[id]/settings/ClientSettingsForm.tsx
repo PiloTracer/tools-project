@@ -66,6 +66,8 @@ export function ClientSettingsForm({
   const [contactsLoading, setContactsLoading] = useState(false);
   const [selectedContactId, setSelectedContactId] = useState("");
   const [selectedRole, setSelectedRole] = useState("view");
+  const [canViewTasks, setCanViewTasks] = useState(true);
+  const [overrideViewTickets, setOverrideViewTickets] = useState<boolean | null>(null);
   const [canCreateTasks, setCanCreateTasks] = useState(false);
   const [editAccess, setEditAccess] = useState<AccessRow | null>(null);
   const [editRole, setEditRole] = useState("view");
@@ -79,6 +81,7 @@ export function ClientSettingsForm({
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [unlinkClientId, setUnlinkClientId] = useState<string | null>(null);
   const [revokeAccessId, setRevokeAccessId] = useState<string | null>(null);
+  const canViewTickets = overrideViewTickets ?? (selectedRole === "contribute" || selectedRole === "decision_maker");
 
   const fetchData = useCallback(async () => {
     const [lc, ag] = await Promise.all([
@@ -95,6 +98,11 @@ export function ClientSettingsForm({
   }, [fetchData]);
 
   const openGrantAccess = async () => {
+    setSelectedContactId("");
+    setSelectedRole("view");
+    setCanViewTasks(true);
+    setOverrideViewTickets(null);
+    setCanCreateTasks(false);
     setContactsLoading(true);
     setShowGrantAccess(true);
     try {
@@ -214,6 +222,8 @@ export function ClientSettingsForm({
       body: JSON.stringify({
         client_contact_id: selectedContactId,
         role: selectedRole,
+        can_view_tasks: canViewTasks,
+        can_view_tickets: canViewTickets,
         can_create_tasks: canCreateTasks,
       }),
     });
@@ -410,6 +420,9 @@ export function ClientSettingsForm({
                   {a.contact_email ?? ""}
                   {a.client_name ? <span> · {a.client_name}</span> : null}
                 </div>
+                <div className="muted text-sm">
+                  {[a.can_view_tasks && "View tasks", a.can_view_tickets && "View tickets", a.can_create_tasks && "Create tasks"].filter(Boolean).join(" · ") || "Activity access only"}
+                </div>
               </div>
               <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
                 <button className="btn btn-sm btn-ghost" style={{ fontSize: "0.72rem" }} onClick={() => { setEditAccess(a); setEditRole(a.role); setEditViewTasks(a.can_view_tasks); setEditViewTickets(a.can_view_tickets); setEditCreateTasks(a.can_create_tasks); }}>
@@ -515,6 +528,14 @@ export function ClientSettingsForm({
                     <option key={r} value={r}>{r}</option>
                   ))}
                 </select>
+              </label>
+              <label className="workbench-checkbox">
+                <input type="checkbox" checked={canViewTasks} onChange={(e) => setCanViewTasks(e.target.checked)} />
+                <span>Can view tasks</span>
+              </label>
+              <label className="workbench-checkbox">
+                <input type="checkbox" checked={canViewTickets} onChange={(e) => setOverrideViewTickets(e.target.checked)} />
+                <span>Can view tickets</span>
               </label>
               <label className="row" style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
                 <input

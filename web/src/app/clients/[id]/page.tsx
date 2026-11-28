@@ -51,6 +51,7 @@ type ContactRow = {
   title: string | null;
   role: string;
   is_primary: boolean;
+  notes: string | null;
   user_id: string | null;
   user_email: string | null;
   user_name: string | null;
@@ -100,11 +101,16 @@ export default function ClientDetailPage() {
   const [deleteContactId, setDeleteContactId] = useState<string | null>(null);
 
   const [showAddContact, setShowAddContact] = useState(false);
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactTitle, setContactTitle] = useState("");
+  const [contactRole, setContactRole] = useState("contact");
+  const [contactPrimary, setContactPrimary] = useState(false);
+  const [contactNotes, setContactNotes] = useState("");
   const [contactErr, setContactErr] = useState<string | null>(null);
+  const [contactPending, setContactPending] = useState(false);
 
   const [showLinkUser, setShowLinkUser] = useState(false);
   const [linkContactId, setLinkContactId] = useState<string | null>(null);
@@ -224,25 +230,45 @@ export default function ClientDetailPage() {
     router.push("/clients");
   };
 
-  const handleAddContact = async (e: React.FormEvent) => {
-    e.preventDefault();
+  function openContactForm(contact?: ContactRow) {
+    setEditingContactId(contact?.id ?? null);
+    setContactName(contact?.name ?? "");
+    setContactEmail(contact?.email ?? "");
+    setContactPhone(contact?.phone ?? "");
+    setContactTitle(contact?.title ?? "");
+    setContactRole(contact?.role ?? "contact");
+    setContactPrimary(contact?.is_primary ?? false);
+    setContactNotes(contact?.notes ?? "");
     setContactErr(null);
-    const body = { name: contactName.trim(), email: contactEmail.trim() };
-    if (contactPhone.trim()) (body as Record<string, string>).phone = contactPhone.trim();
-    if (contactTitle.trim()) (body as Record<string, string>).title = contactTitle.trim();
-    const r = await fetch(`/api/clients/${id}/contacts`, {
-      method: "POST",
+    setShowAddContact(true);
+  }
+
+  const handleSaveContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (contactPending) return;
+    setContactErr(null);
+    setContactPending(true);
+    const base = `/api/clients/${id}/contacts`;
+    const r = await apiRequest(editingContactId ? `${base}/${editingContactId}` : base, {
+      method: editingContactId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        name: contactName.trim(),
+        email: contactEmail.trim(),
+        phone: contactPhone.trim(),
+        title: contactTitle.trim(),
+        role: contactRole.trim() || "contact",
+        is_primary: contactPrimary,
+        notes: contactNotes.trim(),
+      }),
     });
+    setContactPending(false);
     if (!r.ok) {
-      const err = await r.json().catch(() => ({ detail: "Failed to add contact" }));
-      setContactErr(err.detail);
+      setContactErr(r.error);
       return;
     }
     setShowAddContact(false);
-    setContactName(""); setContactEmail(""); setContactPhone(""); setContactTitle("");
-    toast(`Added contact ${contactName.trim()}`);
+    toast(editingContactId ? "Contact updated" : "Contact added");
     fetchData();
   };
 
@@ -456,14 +482,13 @@ export default function ClientDetailPage() {
           <span className="muted text-sm" style={{ fontWeight: 400 }}> ({projects.length})</span>
         </h2>
         {projects.length === 0 ? (
-          <p className="muted text-sm">No projects linked to this client yet.</p>
+          <p className="muted text-sm">To share a project, open its Settings and link this client.</p>
         ) : (
           <div className="stack" style={{ gap: "0.5rem" }}>
             {projects.map((p) => (
-              <Link
+              <div
                 key={p.id}
-                href={`/projects/${p.id}`}
-                className="card"
+                className="card workbench-actions"
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
@@ -475,13 +500,11 @@ export default function ClientDetailPage() {
                 }}
               >
                 <span>
-                  <span style={{ fontWeight: 600 }}>{p.name}</span>
+                  <Link href={`/projects/${p.id}`} style={{ fontWeight: 600 }}>{p.name}</Link>
                   <span className="muted text-sm" style={{ display: "block" }}>{p.slug}</span>
                 </span>
-                <span className="muted text-sm">
-                  {p.template_key ? p.template_key : p.status}
-                </span>
-              </Link>
+                <Link className="btn btn-secondary btn-sm" href={`/projects/${p.id}/settings#client-access`}>Manage access</Link>
+              </div>
             ))}
           </div>
         )}
@@ -503,7 +526,7 @@ export default function ClientDetailPage() {
             Contacts
             <span className="muted text-sm" style={{ fontWeight: 400 }}>({contacts.length})</span>
           </h2>
-          <button className="btn btn-primary btn-sm" onClick={() => { setContactName(""); setContactEmail(""); setContactPhone(""); setContactTitle(""); setContactErr(null); setShowAddContact(true); }}>
+          <button className="btn btn-primary btn-sm" onClick={() => openContactForm()}>
             Add contact
           </button>
         </div>
@@ -514,7 +537,7 @@ export default function ClientDetailPage() {
           <div className="stack" style={{ gap: "0.5rem" }}>
             {contacts.map((c) => (
               <div key={c.id} style={{
-                display: "flex", alignItems: "center", gap: "0.75rem",
+                display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap",
                 padding: "0.75rem 1rem",
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
@@ -548,10 +571,12 @@ export default function ClientDetailPage() {
                       </Badge>
                     ) : null}
                   </div>
+                  {c.notes ? <p className="muted text-sm workbench-contact-notes">{c.notes}</p> : null}
                 </div>
 
                 {/* Actions */}
                 <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => openContactForm(c)}>Edit contact</button>
                   {c.user_id ? (
                     <button type="button" className="btn btn-sm btn-ghost" onClick={() => handleUnlinkUser(c.id)} style={{ color: "var(--danger)", fontSize: "0.72rem" }}>
                       Unlink
@@ -633,30 +658,44 @@ export default function ClientDetailPage() {
       <Dialog
         open={showAddContact}
         onClose={() => setShowAddContact(false)}
-        title="Add contact"
+        title={editingContactId ? "Edit contact" : "Add contact"}
         actions={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setShowAddContact(false)}>Cancel</button>
-            <button type="submit" form="contact-form" className="btn btn-primary">Add</button>
+            <button type="submit" form="contact-form" className="btn btn-primary" disabled={contactPending}>
+              {contactPending ? "Saving…" : editingContactId ? "Save contact" : "Add contact"}
+            </button>
           </>
         }
       >
-        <form id="contact-form" onSubmit={handleAddContact} className="stack" style={{ gap: "0.65rem" }}>
+        <form id="contact-form" onSubmit={handleSaveContact} className="stack" aria-busy={contactPending}>
           <label className="field">
             <span className="label">Name *</span>
-            <input className="input" value={contactName} onChange={(e) => setContactName(e.target.value)} required />
+            <input className="input" value={contactName} onChange={(e) => setContactName(e.target.value)} required maxLength={200} />
           </label>
           <label className="field">
             <span className="label">Email *</span>
-            <input className="input" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required />
+            <input className="input" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required maxLength={320} />
           </label>
           <label className="field">
             <span className="label">Phone</span>
-            <input className="input" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+            <input className="input" type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} maxLength={50} />
           </label>
           <label className="field">
-            <span className="label">Title / role</span>
-            <input className="input" value={contactTitle} onChange={(e) => setContactTitle(e.target.value)} />
+            <span className="label">Job title</span>
+            <input className="input" value={contactTitle} onChange={(e) => setContactTitle(e.target.value)} maxLength={200} />
+          </label>
+          <label className="field">
+            <span className="label">Contact role</span>
+            <input className="input" value={contactRole} onChange={(e) => setContactRole(e.target.value)} maxLength={30} />
+          </label>
+          <label className="field">
+            <span className="label">Contact notes</span>
+            <textarea className="input" rows={3} value={contactNotes} onChange={(e) => setContactNotes(e.target.value)} maxLength={16000} />
+          </label>
+          <label className="workbench-checkbox">
+            <input type="checkbox" checked={contactPrimary} onChange={(e) => setContactPrimary(e.target.checked)} />
+            <span>Primary contact</span>
           </label>
           {contactErr ? <p id="contact-form-err" className="err text-sm" role="alert">{contactErr}</p> : null}
         </form>
