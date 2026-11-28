@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,6 +65,7 @@ async def test_catalog_lists_basic_and_the_ten_processes(db: AsyncSession, clien
         "Done",
     ]
     assert bug["columns"][-1]["is_finished"] is True
+    assert all(column["color"] is None for column in bug["columns"])
 
 
 async def test_omitted_template_is_basic_and_keeps_todays_board(
@@ -223,26 +225,32 @@ async def test_superuser_can_add_a_template_and_a_member_cannot(
     admin = await _owner(db, superuser=True)
     member = await _owner(db)
     body = {
-        "team": "Facilities",
-        "name": "Room booking",
+        "team": "  Facilities ",
+        "name": " Room booking  ",
         "description": "Reserve a room.",
         "columns": [
-            {"label": "Requested", "is_finished": False},
-            {"label": "Booked", "is_finished": True},
+            {"label": " Requested ", "is_finished": False},
+            {"label": "Booked", "is_finished": True, "color": "orange"},
         ],
         "work_types": [
-            {"name": "Booking", "is_default": True},
+            {"name": " Booking ", "is_default": True},
             {"name": "Setup", "is_default": False},
         ],
         "items": [
-            {"title": "Book the room", "column_label": "Requested", "work_type_name": "Booking"}
+            {"title": " Book the room ", "column_label": " requested ", "work_type_name": " booking "}
         ],
     }
     denied = await client.post("/v1/project-templates", headers=auth_header(member), json=body)
     assert denied.status_code == 403, denied.text
     created = await client.post("/v1/project-templates", headers=auth_header(admin), json=body)
     assert created.status_code == 201, created.text
-    key = created.json()["key"]
+    template = created.json()
+    assert (template["name"], template["team"]) == ("Room booking", "Facilities")
+    assert [column["color"] for column in template["columns"]] == [None, "orange"]
+    assert template["items"] == [
+        {"title": "Book the room", "column_key": "requested", "work_type_key": "booking"}
+    ]
+    key = template["key"]
     project = await client.post(
         "/v1/projects",
         headers=auth_header(member),
@@ -254,7 +262,22 @@ async def test_superuser_can_add_a_template_and_a_member_cannot(
         f"/v1/projects/{project_id}/board-columns",
         headers=auth_header(member),
     )
-    assert [row["label"] for row in columns.json()["items"]] == ["Requested", "Booked"]
+    assert [(row["label"], row["color"]) for row in columns.json()["items"]] == [
+        ("Requested", None), ("Booked", "orange"),
+    ]
+    tasks = await client.get(f"/v1/projects/{project_id}/tasks", headers=auth_header(member))
+    task_id = tasks.json()["items"][0]["id"]
+    scheduled = await client.patch(
+        f"/v1/tasks/{task_id}",
+        headers=auth_header(member),
+        json={"status": "booked", "due_at": "2030-01-15T09:00:00Z"},
+    )
+    assert scheduled.status_code == 200, scheduled.text
+    assert scheduled.json()["closed_at"] is not None
+    agenda = await client.get("/v1/planning/calendar", headers=auth_header(member))
+    assert agenda.status_code == 200, agenda.text
+    step = next(item["workflow_step"] for item in agenda.json()["items"] if item["id"] == task_id)
+    assert (step["label"], step["color"], step["is_finished"]) == ("Booked", "orange", True)
     shipped = await db.scalar(select(ProjectTemplate).where(ProjectTemplate.key == "bug-tracking"))
     assert shipped is not None
     blocked = await client.delete(
@@ -272,6 +295,73 @@ async def test_superuser_can_add_a_template_and_a_member_cannot(
         headers=auth_header(member),
     )
     assert len(still.json()["items"]) == 2
+    assert still.json()["items"][1]["color"] == "orange"
+
+
+@pytest.mark.parametrize(
+    ("field", "blank_fields", "location"),
+    [
+        ("name", " \t", ["name"]),
+        ("team", " \n", ["team"]),
+        ("columns", [{"label": " \t"}], ["columns", 0, "label"]),
+        ("work_types", [{"name": " \t", "is_default": True}], ["work_types", 0, "name"]),
+        (
+            "items",
+            [{"title": " \n", "column_label": "To do", "work_type_name": "Task"}],
+            ["items", 0, "title"],
+        ),
+    ],
+)
+async def test_template_rejects_blank_required_fields(
+    db: AsyncSession, client: AsyncClient, field, blank_fields, location
+):
+    admin = await _owner(db, superuser=True)
+    body = {
+        "name": "Invalid template",
+        "team": "Operations",
+        "columns": [{"label": "To do"}],
+        "work_types": [{"name": "Task", "is_default": True}],
+        field: blank_fields,
+    }
+    response = await client.post("/v1/project-templates", headers=auth_header(admin), json=body)
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["loc"] == ["body", *location]
+
+
+async def test_template_rejects_color_outside_palette(db: AsyncSession, client: AsyncClient):
+    admin = await _owner(db, superuser=True)
+    response = await client.post(
+        "/v1/project-templates",
+        headers=auth_header(admin),
+        json={
+            "name": "Invalid palette",
+            "team": "Operations",
+            "columns": [{"label": "To do", "color": "#ff0000"}],
+            "work_types": [{"name": "Task", "is_default": True}],
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "columns", 0, "color"]
+
+
+@pytest.mark.parametrize(("first", "second"), [("In progress", "In-progress"), ("a" * 32 + "b", "a" * 32 + "c")])
+async def test_template_rejects_duplicate_generated_column_keys(
+    db: AsyncSession, client: AsyncClient, first: str, second: str
+):
+    admin = await _owner(db, superuser=True)
+    response = await client.post(
+        "/v1/project-templates",
+        headers=auth_header(admin),
+        json={
+            "name": "Duplicate columns",
+            "team": "Operations",
+            "columns": [{"label": first}, {"label": second}],
+            "work_types": [{"name": "Task", "is_default": True}],
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "invalid_template"
+    assert await db.scalar(select(ProjectTemplate.id).where(ProjectTemplate.key == "duplicate-columns")) is None
 
 
 async def test_plan_import_rejects_a_process_project(db: AsyncSession, client: AsyncClient):

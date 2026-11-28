@@ -2,48 +2,13 @@
 
 import { useMemo, useState } from "react";
 
-export type TemplateChoice = {
-  key: string;
-  name: string;
-  team: string | null;
-  description: string | null;
-  columns: { label: string }[];
-};
+import { sortTemplates, type TemplateChoice } from "@/shared/project-templates";
 
-const DEPARTMENT_ORDER = [
-  "Engineering",
-  "HR",
-  "Design",
-  "Legal",
-  "Finance",
-  "IT",
-  "Project Management",
-  "Sales",
-  "Marketing",
-  "Operations",
-];
-
-function departmentRank(team: string | null): number {
-  if (!team) return -1;
-  const index = DEPARTMENT_ORDER.indexOf(team);
-  return index === -1 ? DEPARTMENT_ORDER.length : index;
-}
-
-export function templatePresentation(template: TemplateChoice, siblingCount: number): { title: string; subtitle: string | null } {
+function templatePresentation(template: TemplateChoice, siblingCount: number): { title: string; subtitle: string | null } {
   const alone = template.key === "basic" || siblingCount <= 1;
   if (template.key === "basic") return { title: "Basic", subtitle: null };
   if (alone && template.team) return { title: template.team, subtitle: template.name };
   return { title: template.name, subtitle: template.team };
-}
-
-export function sortTemplates<T extends TemplateChoice>(templates: T[]): T[] {
-  return [...templates].sort((a, b) => {
-    if (a.key === "basic") return -1;
-    if (b.key === "basic") return 1;
-    const byTeam = departmentRank(a.team) - departmentRank(b.team);
-    if (byTeam !== 0) return byTeam;
-    return a.name.localeCompare(b.name);
-  });
 }
 
 function matches(template: TemplateChoice, query: string): boolean {

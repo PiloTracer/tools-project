@@ -1,6 +1,6 @@
 # Project template creator plan
 
-**Status** Proposed. Implementation begins when requested.
+**Status** Implemented and verified in development.
 
 Give superusers a dedicated template builder that shows the task board as they define its workflow. They can start with a simple board or copy a process from the catalog, then shape the columns, item types, and starter items together.
 
@@ -45,4 +45,9 @@ Give superusers a dedicated template builder that shows the task board as they d
 - The editor flags duplicate slugs and missing fields, preserves the draft after a failed request or refresh, and prevents double submission. The API rejects blank required values and column-key collisions before writing rows.
 - The saved template is visible in the gallery and selectable for project creation. A resulting project has the preview's column order, default type, task placements, and finished-task behavior. Basic and customer onboarding exercise their existing creation paths in regression coverage.
 
-The split layout and tab-local recovery are proposed interaction choices. Browser behavior and the preview-to-project match are implementation checks. The catalog and copy behavior above is confirmed in source.
+## Verification
+
+- The API suite passed all 202 tests, including Basic, customer onboarding, trimmed input, duplicate generated keys, and workflow color validation and copying. Ruff passed for the changed Python files.
+- Web lint, TypeScript, the production image build, and the UI style check passed. The build reported the existing Next.js middleware deprecation warning.
+- Chromium verified fresh and copied templates, keyboard ordering and focus, bulk entry, reassignment, recovery and discard, mobile layout, permissions, and a single save under duplicate submit events. A project created through the gallery matched the preview's column order, task placements, work types, and finished behavior.
+- The 12 workflow colors had minimum text contrast of 6.33:1 across light and dark in Chromium. The board matched the preview in both schemes, and the chosen color also appeared in task detail, the task table, and Calendar. Reapplying the palette migration twice preserved the development schema hash.

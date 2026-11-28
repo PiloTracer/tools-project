@@ -4,8 +4,11 @@ import json
 import re
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator, model_validator
+
+from app.models.project_template import WorkflowColor
 
 # --- Status constants (align with plan §4.1) ---
 
@@ -245,6 +248,7 @@ class BoardColumnOut(BaseModel):
     label: str
     sort_order: int
     is_finished: bool
+    color: WorkflowColor | None = None
 
     model_config = {"from_attributes": True}
 
@@ -253,26 +257,31 @@ class BoardColumnListResponse(BaseModel):
     items: list[BoardColumnOut]
 
 
+TemplateLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+TemplateName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
 class TemplateColumnIn(BaseModel):
-    label: str = Field(min_length=1, max_length=80)
+    label: TemplateLabel
     is_finished: bool = False
+    color: WorkflowColor | None = None
 
 
 class TemplateWorkTypeIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: TemplateName
     description: str | None = Field(default=None, max_length=8000)
     is_default: bool = False
 
 
 class TemplateItemIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    column_label: str = Field(min_length=1, max_length=80)
-    work_type_name: str = Field(min_length=1, max_length=200)
+    title: TemplateName
+    column_label: TemplateLabel
+    work_type_name: TemplateName
 
 
 class ProjectTemplateCreate(BaseModel):
-    team: str = Field(min_length=1, max_length=80)
-    name: str = Field(min_length=1, max_length=200)
+    team: TemplateLabel
+    name: TemplateName
     description: str | None = Field(default=None, max_length=8000)
     columns: list[TemplateColumnIn] = Field(min_length=1)
     work_types: list[TemplateWorkTypeIn] = Field(min_length=1)
@@ -284,6 +293,7 @@ class TemplateColumnOut(BaseModel):
     label: str
     sort_order: int
     is_finished: bool
+    color: WorkflowColor | None = None
 
 
 class TemplateWorkTypeOut(BaseModel):

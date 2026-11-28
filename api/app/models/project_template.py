@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+
+WorkflowColor = Literal[
+    "slate", "sky", "blue", "teal", "green", "lime",
+    "amber", "orange", "red", "rose", "pink", "violet",
+]
 
 
 class ProjectTemplate(Base):
@@ -54,6 +60,7 @@ class ProjectTemplateColumn(Base):
     label: Mapped[str] = mapped_column(String(80))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_finished: Mapped[bool] = mapped_column(Boolean, default=False)
+    color: Mapped[WorkflowColor | None] = mapped_column(String(12))
 
 
 class ProjectTemplateWorkType(Base):
@@ -96,3 +103,4 @@ class ProjectBoardColumn(Base):
     label: Mapped[str] = mapped_column(String(80))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_finished: Mapped[bool] = mapped_column(Boolean, default=False)
+    color: Mapped[WorkflowColor | None] = mapped_column(String(12))

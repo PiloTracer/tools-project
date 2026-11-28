@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
@@ -19,8 +19,10 @@ from app.models.planning import CrmFieldChange, ProjectBudget, TaskDependency, T
 from app.models.project import Project
 from app.models.project_client import ProjectClient
 from app.models.project_member import ProjectMember
+from app.models.project_template import ProjectBoardColumn
 from app.models.task import Task
 from app.models.user import User
+from app.schemas import BoardColumnOut
 from app.services.project_access import (
     MemberRole,
     can_create_tasks,
@@ -60,8 +62,12 @@ async def calendar(
 ):
     member = select(ProjectMember.project_id).where(ProjectMember.user_id == user.id)
     stmt = (
-        select(Task, Project.name)
+        select(Task, Project.name, ProjectBoardColumn)
         .join(Project, Project.id == Task.project_id)
+        .outerjoin(ProjectBoardColumn, and_(
+            ProjectBoardColumn.project_id == Task.project_id,
+            ProjectBoardColumn.key == Task.status,
+        ))
         .where(Task.project_id.in_(member), Task.due_at.is_not(None))
         .order_by(Task.due_at.asc())
         .limit(limit)
@@ -75,12 +81,13 @@ async def calendar(
                 "id": str(task.id),
                 "title": task.title,
                 "status": task.status,
+                "workflow_step": BoardColumnOut.model_validate(step) if step else None,
                 "due_at": task.due_at.isoformat() if task.due_at else None,
                 "project_id": str(task.project_id),
                 "project_name": project_name,
                 "recurrence": task.recurrence,
             }
-            for task, project_name in rows
+            for task, project_name, step in rows
         ]
     }
 

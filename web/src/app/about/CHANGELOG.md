@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.8.1 — 2026-11-28
+
+### Template builder
+- Administrators can design a project template on a board preview: columns, item types, and starter tasks.
+- A new project copies that board. Blank names and columns that would share a key are rejected before anything is saved.
+
+### Workflow colors
+- Each column can use a named color from a fixed palette.
+- The color shows on the task board, the task list, task detail, activity, and the calendar.
+- A column without a chosen color keeps an automatic color. Finished columns still close the work.
+
+### Release
+- The API health check and this About page report version 0.8.1.
+
+---
+
 ## v0.1.3 — 2026-06-29
 
 ### Opportunity-to-Project Automation

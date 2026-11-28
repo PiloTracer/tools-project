@@ -10,9 +10,11 @@ import { KanbanBoard } from "@/components/KanbanBoard";
 import { AssigneePicker } from "@/components/AssigneePicker";
 import { Dialog } from "@/components/Dialog";
 import { toast } from "@/components/Toast";
+import { WorkflowStatusBadge } from "@/components/WorkflowStatus";
 import { apiRequest } from "@/shared/client/api";
 import { taskLabel } from "@/shared/plan-text";
-import { BASIC_TASK_COLUMNS, type BoardColumn } from "@/shared/board-columns";
+import { BASIC_TASK_COLUMNS, findWorkflowStep, type BoardColumn } from "@/shared/board-columns";
+import { workflowTone } from "@/shared/workflow-colors";
 
 import { MilestoneGroups, type MilestoneRow } from "./MilestoneGroups";
 
@@ -117,7 +119,8 @@ export function NewTaskForm({
         </label>
         <label className="stack" style={{ gap: "0.25rem" }}>
           <span className="text-sm muted">Status</span>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select className="input workflow-status-input" data-workflow-color={workflowTone(findWorkflowStep(columns, status))}
+            value={status} onChange={(e) => setStatus(e.target.value)}>
             <StatusChoices columns={columns} />
           </select>
         </label>
@@ -421,9 +424,10 @@ export function TaskTable({
           </span>
 
           <select
-            className="input text-sm"
+            className="input text-sm workflow-status-input"
             style={{ padding: "0.25rem", minHeight: 0, maxWidth: 120 }}
             value={batchAction === "status" ? batchValue : ""}
+            data-workflow-color={batchAction === "status" ? workflowTone(findWorkflowStep(columns, batchValue)) : undefined}
             onChange={(e) => { setBatchAction("status"); setBatchValue(e.target.value); }}
             disabled={batchBusy}
           >
@@ -584,8 +588,9 @@ export function TaskTable({
               <td>
                 {canEdit ? (
                   <select
-                    className="input text-sm"
+                    className="input text-sm workflow-status-input"
                     style={{ padding: "0.25rem 0.35rem", minHeight: 0 }}
+                    data-workflow-color={workflowTone(findWorkflowStep(columns, t.status))}
                     value={t.status}
                     disabled={busy === t.id}
                     onChange={(e) => setStatus(t.id, e.target.value)}
@@ -593,7 +598,7 @@ export function TaskTable({
                     <StatusChoices columns={columns} />
                   </select>
                 ) : (
-                  <span className="pill">{t.status}</span>
+                  <WorkflowStatusBadge status={t.status} step={findWorkflowStep(columns, t.status)} />
                 )}
               </td>
               <td>
@@ -956,6 +961,7 @@ export function TasksView({
           }}
           taskHref={taskHref}
           workTypes={workTypes}
+          columns={columns}
         />
       ) : view === "board" ? (
         <KanbanBoard

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { WorkflowStatusBadge } from "@/components/WorkflowStatus";
 import type { SavedView } from "@/shared/types/me";
+import type { WorkflowStep } from "@/shared/workflow-colors";
 
 export type CalendarTask = {
   id: string;
   title: string;
   status: string;
+  workflow_step?: WorkflowStep | null;
   due_at: string | null;
   project_id: string;
   project_name: string;
@@ -199,7 +202,8 @@ export function CalendarAgenda({
                     <li key={item.id}>
                       <Link className="workbench-panel-row" href={`/projects/${item.project_id}/tasks/${item.id}`} prefetch={false}>
                         <span className="workbench-row-text"><strong>{item.title}</strong><small>{item.project_name}{item.recurrence ? ` · Repeats ${item.recurrence}` : ""}</small></span>
-                        <span className="pill pill-muted">{item.status.replaceAll("_", " ")}</span>
+                        <WorkflowStatusBadge status={item.status.replaceAll("_", " ")}
+                          step={item.workflow_step} fallbackClassName="pill pill-muted" />
                         <span className="workbench-row-arrow" aria-hidden>→</span>
                       </Link>
                     </li>

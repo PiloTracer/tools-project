@@ -18,6 +18,7 @@ from app.models.project_template import (
     ProjectTemplateColumn,
     ProjectTemplateItem,
     ProjectTemplateWorkType,
+    WorkflowColor,
 )
 from app.models.task import Task
 from app.models.work_type import WorkType
@@ -97,6 +98,7 @@ async def apply_template(
                 label=row.label,
                 sort_order=row.sort_order,
                 is_finished=row.is_finished,
+                color=row.color,
             )
         )
         if row.is_finished:
@@ -131,7 +133,7 @@ def build_template(
     name: str,
     team: str,
     description: str | None,
-    columns: list[tuple[str, str, bool]],
+    columns: list[tuple[str, str, bool, WorkflowColor | None]],
     work_types: list[tuple[str, str, str | None, bool]],
     items: list[tuple[str, str, str]],
 ) -> ProjectTemplate:
@@ -143,8 +145,8 @@ def build_template(
         is_builtin=False,
     )
     template.columns = [
-        ProjectTemplateColumn(key=col_key, label=label, sort_order=index, is_finished=finished)
-        for index, (col_key, label, finished) in enumerate(columns)
+        ProjectTemplateColumn(key=col_key, label=label, sort_order=index, is_finished=finished, color=color)
+        for index, (col_key, label, finished, color) in enumerate(columns)
     ]
     template.work_types = [
         ProjectTemplateWorkType(

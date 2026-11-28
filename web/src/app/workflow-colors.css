@@ -1,0 +1,172 @@
+/* Each palette key has a readable foreground, tint, and accent for either skin. */
+[data-workflow-color="slate"] {
+  --workflow-ink-light: #334155;
+  --workflow-fill-light: #eef2f7;
+  --workflow-line-light: #64748b;
+  --workflow-ink-dark: #d0dbe8;
+  --workflow-fill-dark: #263342;
+  --workflow-line-dark: #9baec5;
+}
+
+[data-workflow-color="sky"] {
+  --workflow-ink-light: #075985;
+  --workflow-fill-light: #e4f5ff;
+  --workflow-line-light: #277da8;
+  --workflow-ink-dark: #a9e6ff;
+  --workflow-fill-dark: #15384a;
+  --workflow-line-dark: #69cfef;
+}
+
+[data-workflow-color="blue"] {
+  --workflow-ink-light: #1e40af;
+  --workflow-fill-light: #e9f1ff;
+  --workflow-line-light: #3160ca;
+  --workflow-ink-dark: #bfdbfe;
+  --workflow-fill-dark: #172f55;
+  --workflow-line-dark: #7aaeff;
+}
+
+[data-workflow-color="teal"] {
+  --workflow-ink-light: #115e59;
+  --workflow-fill-light: #e1f6f2;
+  --workflow-line-light: #187e73;
+  --workflow-ink-dark: #99e9d9;
+  --workflow-fill-dark: #163d3b;
+  --workflow-line-dark: #62c5b3;
+}
+
+[data-workflow-color="green"] {
+  --workflow-ink-light: #166534;
+  --workflow-fill-light: #e7f6e9;
+  --workflow-line-light: #347b4b;
+  --workflow-ink-dark: #b4efc6;
+  --workflow-fill-dark: #21402d;
+  --workflow-line-dark: #7dcea0;
+}
+
+[data-workflow-color="lime"] {
+  --workflow-ink-light: #3b6109;
+  --workflow-fill-light: #eef7da;
+  --workflow-line-light: #5c7e23;
+  --workflow-ink-dark: #d0ed9b;
+  --workflow-fill-dark: #35431d;
+  --workflow-line-dark: #aed374;
+}
+
+[data-workflow-color="amber"] {
+  --workflow-ink-light: #7c3d08;
+  --workflow-fill-light: #fff3d5;
+  --workflow-line-light: #986000;
+  --workflow-ink-dark: #ffe0a1;
+  --workflow-fill-dark: #443319;
+  --workflow-line-dark: #e2b867;
+}
+
+[data-workflow-color="orange"] {
+  --workflow-ink-light: #963a0d;
+  --workflow-fill-light: #ffeddc;
+  --workflow-line-light: #ad531e;
+  --workflow-ink-dark: #ffcca5;
+  --workflow-fill-dark: #4b2d1d;
+  --workflow-line-dark: #f3a369;
+}
+
+[data-workflow-color="red"] {
+  --workflow-ink-light: #9f2425;
+  --workflow-fill-light: #fdeae7;
+  --workflow-line-light: #bb4546;
+  --workflow-ink-dark: #ffbbad;
+  --workflow-fill-dark: #4d2827;
+  --workflow-line-dark: #f48b80;
+}
+
+[data-workflow-color="rose"] {
+  --workflow-ink-light: #9f1239;
+  --workflow-fill-light: #ffe9ee;
+  --workflow-line-light: #b83f61;
+  --workflow-ink-dark: #ffc3d2;
+  --workflow-fill-dark: #482333;
+  --workflow-line-dark: #f499ae;
+}
+
+[data-workflow-color="pink"] {
+  --workflow-ink-light: #8c245e;
+  --workflow-fill-light: #fceafa;
+  --workflow-line-light: #a74881;
+  --workflow-ink-dark: #f7bfe8;
+  --workflow-fill-dark: #482941;
+  --workflow-line-dark: #e493cc;
+}
+
+[data-workflow-color="violet"] {
+  --workflow-ink-light: #5b269a;
+  --workflow-fill-light: #f3eaff;
+  --workflow-line-light: #7545ba;
+  --workflow-ink-dark: #decaff;
+  --workflow-fill-dark: #392953;
+  --workflow-line-dark: #c1a0f7;
+}
+
+[data-workflow-color] {
+  --workflow-ink: var(--workflow-ink-dark);
+  --workflow-fill: var(--workflow-fill-dark);
+  --workflow-line: var(--workflow-line-dark);
+}
+
+@supports (color: light-dark(black, white)) {
+  [data-workflow-color] {
+    --workflow-ink: light-dark(var(--workflow-ink-light), var(--workflow-ink-dark));
+    --workflow-fill: light-dark(var(--workflow-fill-light), var(--workflow-fill-dark));
+    --workflow-line: light-dark(var(--workflow-line-light), var(--workflow-line-dark));
+  }
+}
+
+.workflow-step-heading {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius);
+  border-inline-start: 2px solid var(--workflow-line);
+  color: var(--workflow-ink);
+  background: var(--workflow-fill);
+  overflow-wrap: anywhere;
+}
+
+.workflow-step-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.workflow-step-heading.kanban-col-header { margin-bottom: 0.5rem; }
+
+.workflow-step-caption h3 { margin: 0; font: inherit; }
+.workflow-step-count { flex: none; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.workflow-step-finished { font-size: 0.78rem; }
+
+.workflow-status-badge {
+  display: inline-block;
+  padding: 0.13rem 0.4rem;
+  border: 1px solid var(--workflow-line);
+  border-radius: 999px;
+  color: var(--workflow-ink);
+  background: var(--workflow-fill);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+select.workflow-status-input[data-workflow-color] {
+  color: var(--workflow-ink);
+  background: var(--workflow-fill);
+  border-color: var(--workflow-line);
+}
+
+select.workflow-status-input[data-workflow-color] option {
+  color: CanvasText;
+  background: Canvas;
+}

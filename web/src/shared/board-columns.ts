@@ -1,8 +1,6 @@
-export type BoardColumn = {
-  key: string;
-  label: string;
-  is_finished?: boolean;
-};
+import type { WorkflowStep } from "./workflow-colors";
+
+export type BoardColumn = WorkflowStep & { key: string };
 
 export const BASIC_TASK_COLUMNS: BoardColumn[] = [
   { key: "todo", label: "Todo" },
@@ -14,4 +12,8 @@ export const BASIC_TASK_COLUMNS: BoardColumn[] = [
 
 export function resolveTaskColumns(rows: BoardColumn[] | undefined): BoardColumn[] {
   return rows && rows.length > 0 ? rows : BASIC_TASK_COLUMNS;
+}
+
+export function findWorkflowStep(columns: BoardColumn[] | undefined, status: string) {
+  return columns === BASIC_TASK_COLUMNS ? undefined : columns?.find(({ key }) => key === status);
 }

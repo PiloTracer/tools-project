@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
@@ -341,7 +341,7 @@ async def unified_search(
         return []
 
     member_subq = select(ProjectMember.project_id).where(ProjectMember.user_id == user.id)
-    project_scope = [Project.id.in_(member_subq)]
+    project_scope: list[ColumnElement[bool]] = [Project.id.in_(member_subq)]
     if user.tenant_id is not None:
         project_scope.append(Project.tenant_id == user.tenant_id)
 

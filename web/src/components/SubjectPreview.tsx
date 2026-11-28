@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Dialog } from "@/components/Dialog";
+import { WorkflowStatusBadge } from "@/components/WorkflowStatus";
+import { findWorkflowStep, type BoardColumn } from "@/shared/board-columns";
 
 type SubjectDetail = {
   id: string;
@@ -18,11 +20,13 @@ export function SubjectPreview({
   projectId,
   subjectType,
   subjectId,
+  columns,
   onClose,
 }: {
   projectId: string;
   subjectType: string;
   subjectId: string;
+  columns?: BoardColumn[];
   onClose: () => void;
 }) {
   const [data, setData] = useState<SubjectDetail | null>(null);
@@ -50,7 +54,8 @@ export function SubjectPreview({
       ) : (
         <div className="stack" style={{ gap: "0.6rem" }}>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <span className="pill">{data.status}</span>
+            <WorkflowStatusBadge status={data.status}
+              step={subjectType === "task" ? findWorkflowStep(columns, data.status) : undefined} />
             <span className="pill pill-muted">{data.priority}</span>
           </div>
           {data.description ? (

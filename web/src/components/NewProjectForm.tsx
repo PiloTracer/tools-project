@@ -1,53 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { MarkdownEditor } from "@/components/MarkdownEditor";
-import { TemplatePicker, type TemplateChoice } from "@/components/TemplatePicker";
+import { TemplatePicker } from "@/components/TemplatePicker";
 import { usePendingImages } from "@/shared/client/use-pending-images";
+import type { TemplateChoice } from "@/shared/project-templates";
 
-const FALLBACK_TEMPLATE: TemplateChoice = {
-  key: "basic",
-  name: "Basic",
-  team: null,
-  description: "Today's project. The current board and the current work types.",
-  columns: [],
-};
-
-export function NewProjectForm() {
+export function NewProjectForm({
+  templates,
+  initialTemplateKey,
+}: {
+  templates: TemplateChoice[];
+  initialTemplateKey: string;
+}) {
   const router = useRouter();
   const { pending: filePending, addFiles, remove, clear: clearFiles } = usePendingImages();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
-  const [templateKey, setTemplateKey] = useState("basic");
-  const [templates, setTemplates] = useState<TemplateChoice[]>([]);
+  const [templateKey, setTemplateKey] = useState(initialTemplateKey);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/project-templates")
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = (await response.json()) as { items: TemplateChoice[] };
-        if (!cancelled) setTemplates(body.items);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!templateKey) return;
     setError(null);
     setBusy(true);
     try {
       const body: { name: string; description?: string; slug?: string; template_key: string } = {
         name: name.trim(),
-        template_key: templateKey || "basic",
+        template_key: templateKey,
       };
       const d = description.trim();
       if (d) body.description = d;
@@ -61,11 +46,13 @@ export function NewProjectForm() {
       if (!r.ok) {
         const j = (await r.json().catch(() => ({}))) as { detail?: string | unknown };
         const detail =
-          typeof j.detail === "string"
-            ? j.detail
-            : r.status === 422
-              ? "Check slug format (lowercase letters, numbers, hyphens only)."
-              : `Save failed (${r.status})`;
+          j.detail === "unknown_template"
+            ? "This template is no longer available. Choose another template or reload the catalog."
+            : typeof j.detail === "string"
+              ? j.detail
+              : r.status === 422
+                ? "Check slug format (lowercase letters, numbers, hyphens only)."
+                : `Save failed (${r.status})`;
         setError(detail);
         setBusy(false);
         return;
@@ -136,11 +123,8 @@ export function NewProjectForm() {
           {error}
         </p>
       ) : null}
-      <TemplatePicker
-        templates={templates.length > 0 ? templates : [FALLBACK_TEMPLATE]}
-        value={templateKey}
-        onChange={setTemplateKey}
-      />
+      {!templateKey ? <p className="err" role="alert">This template is unavailable. Choose a template below.</p> : null}
+      <TemplatePicker templates={templates} value={templateKey} onChange={setTemplateKey} />
       <label className="field">
         <span className="label">Name</span>
         <input
@@ -209,7 +193,7 @@ export function NewProjectForm() {
         ) : null}
       </div>
       <p className="stack" style={{ marginTop: "1rem" }}>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary" disabled={busy || !templateKey}>
           {busy ? "Creating…" : "Create project"}
         </button>
       </p>

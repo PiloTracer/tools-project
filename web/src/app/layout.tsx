@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 
 import "./globals.css";
 import "./workbench.css";
+import "./workflow-colors.css";
 
 export const metadata: Metadata = {
   title: "tools-project",

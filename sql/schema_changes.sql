@@ -751,4 +751,16 @@ CREATE TABLE IF NOT EXISTS project_budgets (
     currency VARCHAR(3) NOT NULL DEFAULT 'USD'
 );
 
+-- Workflow step palette. NULL selects the automatic color.
+ALTER TABLE project_template_columns ADD COLUMN IF NOT EXISTS color VARCHAR(12)
+    CONSTRAINT ck_project_template_columns_workflow_palette CHECK (
+        color IN ('slate', 'sky', 'blue', 'teal', 'green', 'lime',
+                  'amber', 'orange', 'red', 'rose', 'pink', 'violet')
+    );
+
+ALTER TABLE project_board_columns ADD COLUMN IF NOT EXISTS color VARCHAR(12)
+    CONSTRAINT ck_project_board_columns_workflow_palette CHECK (
+        color IN ('slate', 'sky', 'blue', 'teal', 'green', 'lime',
+                  'amber', 'orange', 'red', 'rose', 'pink', 'violet')
+    );
 

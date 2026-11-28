@@ -8,8 +8,10 @@ import { PlanTaskBody } from "@/components/PlanTaskBody";
 import { AssigneePicker } from "@/components/AssigneePicker";
 import { usePendingImages } from "@/shared/client/use-pending-images";
 import { toast } from "@/components/Toast";
+import { WorkflowStatusBadge } from "@/components/WorkflowStatus";
 import { findWorkType, workTypeHue, WorkTypeBadge, type WorkTypeMark } from "@/components/WorkTypeBadge";
-import { BASIC_TASK_COLUMNS, type BoardColumn } from "@/shared/board-columns";
+import { BASIC_TASK_COLUMNS, findWorkflowStep, type BoardColumn } from "@/shared/board-columns";
+import { workflowTone } from "@/shared/workflow-colors";
 const PRIORITIES = ["low", "normal", "high", "critical"];
 
 type TaskOut = {
@@ -89,7 +91,7 @@ export function TaskDetailEditor({
         >
           <dt className="muted">Status</dt>
           <dd style={{ margin: 0 }}>
-            <span className="pill">{task.status}</span>
+            <WorkflowStatusBadge status={task.status} step={findWorkflowStep(statuses, task.status)} />
           </dd>
           <dt className="muted">Priority</dt>
           <dd style={{ margin: 0 }}>{task.priority}</dd>
@@ -241,7 +243,12 @@ export function TaskDetailEditor({
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
           <label className="field">
             <span className="label">Status</span>
-            <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select
+              className="input workflow-status-input"
+              data-workflow-color={workflowTone(findWorkflowStep(statuses, status))}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
               {statuses.map((column) => (
                 <option key={column.key} value={column.key}>{column.label}</option>
               ))}

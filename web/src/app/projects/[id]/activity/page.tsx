@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { apiServerFetch, fetchMe } from "@/shared/server/session";
+import type { BoardColumn } from "@/shared/board-columns";
 
 import { ActivityComposer, ActivityFeed, ActivityStreamHint, GithubBackfillSync } from "./ActivityClient";
 import { ProjectSubNav } from "../ProjectSubNav";
@@ -49,7 +50,11 @@ export default async function ProjectActivityPage({
     );
   }
   const project = (await pr.json()) as ProjectRow;
-  const ar = await apiServerFetch(`/v1/projects/${id}/activities`);
+  const [ar, br] = await Promise.all([
+    apiServerFetch(`/v1/projects/${id}/activities`),
+    apiServerFetch(`/v1/projects/${id}/board-columns`).catch(() => null),
+  ]);
+  const columns = br?.ok ? ((await br.json()) as { items: BoardColumn[] }).items : [];
   let items: ActivityRow[] = [];
   let activityHasMore = false;
   let activityTotal: number | null = null;
@@ -99,6 +104,7 @@ export default async function ProjectActivityPage({
           initialHasMore={activityHasMore}
           initialTotal={activityTotal}
           initialError={activityError}
+          columns={columns}
         />
       </div>
     </div>

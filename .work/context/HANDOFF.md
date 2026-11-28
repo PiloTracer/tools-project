@@ -24,8 +24,10 @@
 **Next recommended:** `@code-implementation plan - project-templates`
 
 ## Session status
-**Closed:** 2026-11-28 — **Workspace layout committed (TPR-T-15).** The menu, dashboard, project directory, and shared controls now share one layout. Search stays in the current organization. Saved view names no longer collide. A client project shows its portal permissions. A visual template builder is proposed and not built.
+**Open:** 2026-11-28 - goal: Verify the uncommitted template and workflow changes, fix what fails, set the release to 0.8.1, then commit and push the whole tree.
 **Updated:** 2026-11-28
+**Progress:** API suite 202 passed after the palette migration ran twice. Web lint and typecheck passed. Pyright is clean after the workspace search filter type fix. The template editor notifies the browser when it is ready instead of staying on the opening message. Product version 0.8.1 is in the API health check, both changelogs, and the About page.
+**Prior closed:** 2026-11-28 — Workspace layout committed (TPR-T-15). The menu, dashboard, project directory, and shared controls now share one layout. Search stays in the current organization. Saved view names no longer collide. A client project shows its portal permissions. A visual template builder is proposed and not built.
 **Repository state:** this close commit on `main`. Production still runs the previous build until deploy.
 **Recommended pick-up:** `.work/plans/NEXT.md` — deploy, then the search and calendar follow-ups.
 **Open owner actions:** production deploy (`git pull` + `./bin/start.sh prd start`); template creator stays proposed until requested; optional `MULTI_TENANCY_ENABLED=true` for subdomain UX only.

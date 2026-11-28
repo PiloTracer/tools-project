@@ -5,6 +5,8 @@ import Link from "next/link";
 import { CopyRefButton } from "@/components/CopyRefButton";
 import { findWorkType, WorkTypeBadge, type WorkTypeMark } from "@/components/WorkTypeBadge";
 import { ProgressBar } from "@/components/PlanTaskBody";
+import { WorkflowStatusBadge } from "@/components/WorkflowStatus";
+import { findWorkflowStep, type BoardColumn } from "@/shared/board-columns";
 import { taskLabel } from "@/shared/plan-text";
 
 export type MilestoneRow = {
@@ -50,6 +52,7 @@ export function MilestoneGroups({
   onSetMilestoneFilter,
   taskHref,
   workTypes = [],
+  columns,
 }: {
   projectId: string;
   milestones: MilestoneRow[];
@@ -58,6 +61,7 @@ export function MilestoneGroups({
   /** Link builder that preserves the current view + filters. */
   taskHref?: (taskId: string) => string;
   workTypes?: WorkTypeMark[];
+  columns?: BoardColumn[];
 }) {
   const href = (taskId: string) =>
     taskHref ? taskHref(taskId) : `/projects/${projectId}/tasks/${taskId}`;
@@ -172,9 +176,8 @@ export function MilestoneGroups({
                     {findWorkType(workTypes, t.work_type_id) ? (
                       <WorkTypeBadge workType={findWorkType(workTypes, t.work_type_id)!} />
                     ) : null}
-                    <span className={statusPill(t.status)} style={{ fontSize: "0.6rem" }}>
-                      {t.status}
-                    </span>
+                    <WorkflowStatusBadge status={t.status} step={findWorkflowStep(columns, t.status)}
+                      fallbackClassName={statusPill(t.status)} style={{ fontSize: "0.6rem" }} />
                     {t.plan_state === "obsolete" ? (
                       <span className="pill pill-muted" style={{ fontSize: "0.6rem" }}>
                         obsolete
@@ -218,9 +221,8 @@ export function MilestoneGroups({
                 {findWorkType(workTypes, t.work_type_id) ? (
                   <WorkTypeBadge workType={findWorkType(workTypes, t.work_type_id)!} />
                 ) : null}
-                <span className={statusPill(t.status)} style={{ fontSize: "0.6rem" }}>
-                  {t.status}
-                </span>
+                <WorkflowStatusBadge status={t.status} step={findWorkflowStep(columns, t.status)}
+                  fallbackClassName={statusPill(t.status)} style={{ fontSize: "0.6rem" }} />
               </li>
             ))}
           </ul>

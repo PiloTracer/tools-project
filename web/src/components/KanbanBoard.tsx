@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { CopyRefButton } from "@/components/CopyRefButton";
+import { WorkflowStepHeading } from "@/components/WorkflowStatus";
 import { type BoardColumn } from "@/shared/board-columns";
 
 export type KanbanItem = {
@@ -17,19 +18,19 @@ export type KanbanItem = {
 };
 
 const TASK_COLUMNS = [
-  { key: "todo", label: "Todo", color: "var(--muted)" },
-  { key: "in_progress", label: "In Progress", color: "var(--accent)" },
-  { key: "blocked", label: "Blocked", color: "var(--danger)" },
-  { key: "done", label: "Done", color: "var(--success)" },
-  { key: "cancelled", label: "Cancelled", color: "var(--muted)" },
+  { key: "todo", label: "Todo", labelColor: "var(--muted)" },
+  { key: "in_progress", label: "In Progress", labelColor: "var(--accent)" },
+  { key: "blocked", label: "Blocked", labelColor: "var(--danger)" },
+  { key: "done", label: "Done", labelColor: "var(--success)" },
+  { key: "cancelled", label: "Cancelled", labelColor: "var(--muted)" },
 ];
 
 const TICKET_COLUMNS = [
-  { key: "open", label: "Open", color: "var(--muted)" },
-  { key: "in_progress", label: "In Progress", color: "var(--accent)" },
-  { key: "waiting_customer", label: "Waiting", color: "var(--warning, #b90)" },
-  { key: "resolved", label: "Resolved", color: "var(--success)" },
-  { key: "closed", label: "Closed", color: "var(--muted)" },
+  { key: "open", label: "Open", labelColor: "var(--muted)" },
+  { key: "in_progress", label: "In Progress", labelColor: "var(--accent)" },
+  { key: "waiting_customer", label: "Waiting", labelColor: "var(--warning, #b90)" },
+  { key: "resolved", label: "Resolved", labelColor: "var(--success)" },
+  { key: "closed", label: "Closed", labelColor: "var(--muted)" },
 ];
 
 export function KanbanBoard({
@@ -51,17 +52,8 @@ export function KanbanBoard({
 }) {
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
 
-  const tones = ["var(--muted)", "var(--accent)", "var(--warning, #b90)", "var(--danger)"];
-  const cols =
-    columns && columns.length > 0
-      ? columns.map((column, index) => ({
-          key: column.key,
-          label: column.label,
-          color: column.is_finished ? "var(--success)" : tones[index % tones.length],
-        }))
-      : kind === "ticket"
-        ? TICKET_COLUMNS
-        : TASK_COLUMNS;
+  const cols: (BoardColumn & { labelColor?: string })[] =
+    columns?.length ? columns : kind === "ticket" ? TICKET_COLUMNS : TASK_COLUMNS;
 
   const grouped = useMemo(() => {
     const map: Record<string, KanbanItem[]> = {};
@@ -125,7 +117,7 @@ export function KanbanBoard({
             maxWidth: 320,
             background:
               dragOverCol === col.key
-                ? "rgba(56, 189, 248, 0.08)"
+                ? "var(--accent-surface, var(--surface))"
                 : "var(--bg-elevated, #121a2e)",
             borderRadius: "var(--radius, 10px)",
             border: `1px solid ${
@@ -135,27 +127,24 @@ export function KanbanBoard({
             transition: "background 0.15s, border-color 0.15s",
           }}
         >
-          <div
-            className="kanban-col-header"
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "0.5rem",
-              paddingBottom: "0.35rem",
-              borderBottom: "1px solid var(--border)",
-            }}
-          >
-            <span
-              className="text-sm"
-              style={{ fontWeight: 600, color: col.color }}
+          {col.labelColor ? (
+            <div
+              className="kanban-col-header"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "0.5rem",
+                paddingBottom: "0.35rem",
+                borderBottom: "1px solid var(--border)",
+              }}
             >
-              {col.label}
-            </span>
-            <span className="pill pill-muted" style={{ fontSize: "0.65rem" }}>
-              {(grouped[col.key] || []).length}
-            </span>
-          </div>
+              <span className="text-sm" style={{ fontWeight: 600, color: col.labelColor }}>{col.label}</span>
+              <span className="pill pill-muted" style={{ fontSize: "0.65rem" }}>{grouped[col.key].length}</span>
+            </div>
+          ) : (
+            <WorkflowStepHeading step={col} count={grouped[col.key].length} className="kanban-col-header" />
+          )}
           <div className="kanban-col-items stack" style={{ gap: "0.5rem" }}>
             {(grouped[col.key] || []).map((t) => (
               <div

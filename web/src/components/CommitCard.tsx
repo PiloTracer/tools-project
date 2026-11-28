@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Dialog } from "@/components/Dialog";
+import { WorkflowStatusBadge } from "@/components/WorkflowStatus";
+import { findWorkflowStep, type BoardColumn } from "@/shared/board-columns";
 
 type CommitMeta = {
   sha: string;
@@ -27,7 +29,9 @@ type LinkedRef = {
   created_at: string;
 };
 
-export function CommitCard({ meta, projectId, readonly }: { meta: CommitMeta; projectId?: string; readonly?: boolean }) {
+export function CommitCard({ meta, projectId, readonly, columns }: {
+  meta: CommitMeta; projectId?: string; readonly?: boolean; columns?: BoardColumn[];
+}) {
   const [showFull, setShowFull] = useState(false);
   const [linkedRefs, setLinkedRefs] = useState<LinkedRef[] | null>(null);
   const [showLinked, setShowLinked] = useState(false);
@@ -75,7 +79,12 @@ export function CommitCard({ meta, projectId, readonly }: { meta: CommitMeta; pr
         <div className="stack" style={{ gap: "0.6rem" }}>
           <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             {selectedSubject.subject_status ? (
-              <span className="pill">{selectedSubject.subject_status}</span>
+              <WorkflowStatusBadge
+                status={selectedSubject.subject_status}
+                step={selectedSubject.subject_type === "task"
+                  ? findWorkflowStep(columns, selectedSubject.subject_status)
+                  : undefined}
+              />
             ) : null}
             <span className="pill pill-muted">{selectedSubject.subject_type}</span>
           </div>

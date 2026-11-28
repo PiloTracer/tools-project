@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.db import get_db
 from app.deps import get_current_user, require_superuser
-from app.models.project_template import ProjectTemplate
+from app.models.project_template import ProjectTemplate, WorkflowColor
 from app.models.user import User
 from app.schemas import (
     ProjectTemplateCreate,
@@ -42,6 +42,7 @@ def _out(row: ProjectTemplate) -> ProjectTemplateOut:
                 label=column.label,
                 sort_order=column.sort_order,
                 is_finished=column.is_finished,
+                color=column.color,
             )
             for column in row.columns
         ],
@@ -98,35 +99,39 @@ async def create_project_template(
     if len(defaults) != 1:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="invalid_template")
     column_keys: dict[str, str] = {}
-    columns: list[tuple[str, str, bool]] = []
+    used_column_keys: set[str] = set()
+    columns: list[tuple[str, str, bool, WorkflowColor | None]] = []
     for column in body.columns:
         key = slug_key(column.label)
-        if key in column_keys:
+        if key in used_column_keys:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="invalid_template")
-        column_keys[column.label.strip().lower()] = key
-        columns.append((key, column.label.strip(), column.is_finished))
+        used_column_keys.add(key)
+        column_keys[column.label.lower()] = key
+        columns.append((key, column.label, column.is_finished, column.color))
     type_keys: dict[str, str] = {}
+    used_type_keys: set[str] = set()
     work_types: list[tuple[str, str, str | None, bool]] = []
     for work_type in body.work_types:
         key = slug_key(work_type.name)
-        if key in {row[0] for row in work_types}:
+        if key in used_type_keys:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="invalid_template")
-        type_keys[work_type.name.strip().lower()] = key
+        used_type_keys.add(key)
+        type_keys[work_type.name.lower()] = key
         description = work_type.description.strip() if work_type.description else None
-        work_types.append((key, work_type.name.strip(), description, work_type.is_default))
+        work_types.append((key, work_type.name, description, work_type.is_default))
     items: list[tuple[str, str, str]] = []
     for item in body.items:
-        column_key = column_keys.get(item.column_label.strip().lower())
-        work_type_key = type_keys.get(item.work_type_name.strip().lower())
+        column_key = column_keys.get(item.column_label.lower())
+        work_type_key = type_keys.get(item.work_type_name.lower())
         if column_key is None or work_type_key is None:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="invalid_template")
-        items.append((item.title.strip(), column_key, work_type_key))
+        items.append((item.title, column_key, work_type_key))
 
     key = await unique_template_key(db, slug_key(body.name))
     row = build_template(
         key=key,
-        name=body.name.strip(),
-        team=body.team.strip(),
+        name=body.name,
+        team=body.team,
         description=body.description.strip() if body.description else None,
         columns=columns,
         work_types=work_types,

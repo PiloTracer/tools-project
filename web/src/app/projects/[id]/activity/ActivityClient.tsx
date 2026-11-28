@@ -10,6 +10,7 @@ import { MarkdownBody } from "@/components/MarkdownBody";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { SubjectPicker } from "@/components/SubjectPicker";
 import { SubjectPreview } from "@/components/SubjectPreview";
+import type { BoardColumn } from "@/shared/board-columns";
 import { usePendingImages } from "@/shared/client/use-pending-images";
 import { toast } from "@/components/Toast";
 
@@ -483,6 +484,7 @@ export function ActivityFeed({
   initialHasMore = false,
   initialTotal = null,
   initialError = null,
+  columns,
 }: {
   initial: ActivityRow[];
   projectId?: string;
@@ -490,6 +492,7 @@ export function ActivityFeed({
   initialHasMore?: boolean;
   initialTotal?: number | null;
   initialError?: string | null;
+  columns?: BoardColumn[];
 }) {
   const router = useRouter();
   const { pending: replyPending, addFiles: addReplyFiles, remove: removeReplyFile, clear: clearReplyPending } = usePendingImages();
@@ -692,7 +695,7 @@ export function ActivityFeed({
                     ) : null}
                   </div>
                   {a.kind === "github_commit" && commitMeta ? (
-                    <CommitCard meta={commitMeta} projectId={projectId} readonly={!canPost} />
+                    <CommitCard meta={commitMeta} projectId={projectId} readonly={!canPost} columns={columns} />
                   ) : (
                     <>
                       {a.body !== "(image)" ? (
@@ -878,6 +881,7 @@ export function ActivityFeed({
           projectId={projectId!}
           subjectType={previewSubject.subjectType}
           subjectId={previewSubject.subjectId}
+          columns={columns}
           onClose={() => setPreviewSubject(null)}
         />
       ) : null}
